@@ -2,7 +2,7 @@
 name: entra-risky-user-triage
 title: Entra risky user triage
 description: |
-  Use this skill when an identity or SOC engineer must work through the risky users in Microsoft Entra ID Protection, for example "triage the risky users from the weekend", "which risky users are real?" or a Monday morning backlog review. It reads risky users, their risk detections, their interactive and non-interactive sign-ins and their Microsoft Defender XDR alerts, and sorts each user into known travel or VPN, likely token theft, likely credential use or unknown, with the evidence behind each call. It writes triage.json for entra-user-attest and entra-session-revoke. It changes nothing.
+  Use this skill when an identity or SOC engineer must work through the risky users in Microsoft Entra ID Protection, for example "triage the risky users from the weekend", "which risky users are real?" or a Monday morning backlog review. It reads risky users, their risk detections, their interactive and non-interactive sign-ins and their Microsoft Defender XDR alerts, and sorts each user into known travel or VPN, likely token theft, likely credential use or unknown, with the evidence behind each call. It writes triage.json for entra-user-attest. It changes nothing.
 tools: [entra-id, defender-xdr]
 mode: read-only
 tested: vendor-docs

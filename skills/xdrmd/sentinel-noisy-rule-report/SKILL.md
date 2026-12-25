@@ -23,7 +23,7 @@ For the detection engineer on Monday morning. The queue is noisy and the team ha
 
 ## Before you run it
 
-- The **Microsoft Sentinel Reader** role, or **Log Analytics Reader**, on the workspace. Nothing wider. Use the connector or environment the agent already has. Never ask the user to paste a secret.
+- The **Microsoft Sentinel Reader** role on the workspace. It covers both reads, the incidents and the rules. Nothing wider. Use the connector or environment the agent already has. Never ask the user to paste a secret.
 - The workspace ID, subscription, resource group and workspace name.
 - Optional: the window in days (default 90) and the number of rules to show (default 10).
 - A work folder for this run. The final files are `out/sentinel-noisy-rule-report-<date>.json` and `.md`.
