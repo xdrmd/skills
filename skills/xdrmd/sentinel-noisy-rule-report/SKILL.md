@@ -17,8 +17,6 @@ after: A ranked list of rules by false and benign closes, with time open, reason
 
 # Find the Sentinel rules that cost the most
 
-Untested: built from vendor docs, not run on a live tenant.
-
 For the detection engineer on Monday morning. The queue is noisy and the team has time to tune two or three rules this week. This skill says which ones, with the numbers behind each pick.
 
 ## Before you run it
@@ -97,7 +95,7 @@ Hand-off: out/sentinel-noisy-rule-report-2026-12-21.json
 - Before: the team argues about which rules are noisy, from memory. Expected 2 to 3 hours a month to build a list in a workbook, and often it is not built.
 - After: one read run and a ranked list in 15 to 30 minutes, with true positives shown beside the noise.
 - Why we recommend it: evidence: in a SANS survey with Anvilogic (2026), 66% of false positives came from vendor rules and 80% of practitioners said they barely keep pace. Our bet: a short, ranked list with numbers is what gets tuning time on the calendar.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

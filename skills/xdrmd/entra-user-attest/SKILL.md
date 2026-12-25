@@ -17,7 +17,7 @@ after: One batch to approve, one Slack question per allowed user, and every answ
 
 # Ask risky users in Slack if a sign-in was theirs
 
-Untested: built from vendor docs, not run on a live tenant.
+Run it in a test Slack workspace first.
 
 The identity engineer on Monday at 09:00, with the weekend's risky users already triaged. Fourteen users sit in "known travel" or "unknown". A short question to each user often settles the case in minutes. This skill asks the right users, never the wrong ones, and puts every answer next to the triage facts.
 
@@ -98,8 +98,8 @@ Attacker text seen
 - Before: the engineer writes to each user by hand, waits, and keeps answers in a notebook or a ticket. Expected 3 to 5 minutes per user to write and track.
 - After: one batch to approve and one summary to read. Expected 10 to 15 minutes for 12 users, plus the wait, with every answer saved next to the triage facts for audit.
 - Why we recommend it: a user's answer is the fastest context for travel and VPN noise. The risk is asking the wrong user: a question to a token-theft victim can warn the attacker. This skill makes that mistake hard.
-- What Microsoft already ships: risk-based Conditional Access can make users self-remediate with MFA or a password change. My Sign-ins lets users report unfamiliar sign-ins. If your tenant already runs self-remediation on these users, you may not need this skill.
-- All values: expected, not measured.
+- What Microsoft already ships: risk-based Conditional Access can make users self-remediate with MFA or a password change. My Sign-ins lets users report unfamiliar sign-ins.
+- All values are estimates.
 
 ## Permissions
 

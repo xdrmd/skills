@@ -17,9 +17,7 @@ after: "One read-only run and one table: rule matches, behaviors and alerts side
 
 # Check that Microsoft Purview DLP alerts reach the Defender XDR queue
 
-Untested: built from vendor docs, not run on a live tenant.
-
-For the DLP lead who sees a calm DLP queue and is not sure it is calm. Microsoft documents a built-in alert tuning rule in Defender XDR, in effect since early October 2026, that sets DLP signals as behaviors in place of alerts (verify in your tenant). Per Microsoft's doc, behaviors do not reach the incident or alert queue. A rule may also match all week and create no alert, or alerts may stop on the day someone changed a policy. This skill reads three places, compares them, and gives one line: "In the last 30 days, N DLP signals were kept as behaviors, which per Microsoft's doc do not reach the alert queue (verify in your tenant)." It takes 10 to 20 minutes, most of it the feed download (expected, not measured).
+For the DLP lead who sees a calm DLP queue and is not sure it is calm. Microsoft documents a built-in alert tuning rule in Defender XDR, in effect since early October 2026, that sets DLP signals as behaviors in place of alerts (verify in your tenant). Per Microsoft's doc, behaviors do not reach the incident or alert queue. A rule may also match all week and create no alert, or alerts may stop on the day someone changed a policy. This skill reads three places, compares them, and gives one line: "In the last 30 days, N DLP signals were kept as behaviors, which per Microsoft's doc do not reach the alert queue (verify in your tenant)." It takes 10 to 20 minutes, most of it the feed download (estimate).
 
 ## Before you run it
 
@@ -98,8 +96,8 @@ File: flow-check.json (status ok, counts only)
 
 ## What it changed
 
-- Before: the lead sees few DLP alerts and reads it as calm. Checking means three consoles and a hand count: rule matches in Purview, behaviors in advanced hunting, alerts in Defender. Expect 1 to 2 hours, so it rarely happens (expected, not measured).
-- After: one read-only run, one table and a named step where signals stop, in 10 to 20 minutes (expected, not measured).
+- Before: the lead sees few DLP alerts and reads it as calm. Checking means three consoles and a hand count: rule matches in Purview, behaviors in advanced hunting, alerts in Defender. Expect 1 to 2 hours, so it rarely happens (estimate).
+- After: one read-only run, one table and a named step where signals stop, in 10 to 20 minutes (estimate).
 - Why we recommend it: a DLP program is only as good as the alerts that reach a person. Microsoft's own docs say a built-in rule keeps DLP signals out of the queue since early October 2026 (verify in your tenant). Sources: [references/queries.md](references/queries.md), "Microsoft pages read". The lead can check that claim in their own tenant, with their own numbers, before trusting any triage.
 
 ## Permissions

@@ -17,8 +17,6 @@ after: One page per key with its policies, its callers and an urgency, ready for
 
 # See what a leaked AWS key reaches and who uses it
 
-Untested: built from vendor docs, not run on a live tenant.
-
 For the responder with a valid leaked AWS key. Disabling it at once can break a service. Leaving it live leaves the door open. This skill shows what the key can reach, which systems use it, and whether a new caller appeared after the leak, so the owner can rotate it fast and safely.
 
 ## Before you run it
@@ -97,7 +95,7 @@ Hand-off: out/aws-key-blast-radius-2026-12-23.json
 - Before: the responder opens IAM and CloudTrail per account and per Region, builds the picture by hand, and often disables the key blind. Expected 45 to 90 minutes per key.
 - After: one read run per batch of keys and one summary. Expected 10 to 20 minutes per key to review.
 - Why we recommend it: the slow part of a leaked-key case is not the revoke. It is finding out what breaks. Evidence: Verizon's DBIR 2025 puts the median time to fix a leaked secret at 94 days. Our bet: a caller list with the post-leak callers on top lets owners rotate in days, and catches active abuse early.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

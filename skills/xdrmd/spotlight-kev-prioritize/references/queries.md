@@ -24,7 +24,7 @@ Narrow filters for special runs:
 | Internet-exposed hosts only | add `+host_info.internet_exposure:'Yes'` |
 | Suppressed findings (step 1b) | `status:['open','reopen']+suppression_info.is_suppressed:true` |
 
-Use the default filter for the weekly run. The narrow KEV filter depends on Spotlight's own KEV flag. That flag may lag a new catalog entry (expected, not measured; compare both on the next KEV update in your tenant). The script joins with the feed, so either source puts a CVE in the queue.
+Use the default filter for the weekly run. The narrow KEV filter depends on Spotlight's own KEV flag. That flag may lag a new catalog entry (compare both on the next KEV update in your tenant). The script joins with the feed, so either source puts a CVE in the queue.
 
 Fields the script reads from each record:
 

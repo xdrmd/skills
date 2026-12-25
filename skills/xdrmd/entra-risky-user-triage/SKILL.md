@@ -12,13 +12,11 @@ pack: entra-risky-user-response
 
 # Entra risky user triage
 
-Untested: built from vendor docs, not run on a live tenant.
-
 The identity on-call engineer, Monday 09:00, with 25 risky users left from the weekend. This skill gives a call per user, the evidence for it and the next step, in about 20 minutes of review.
 
 ## Before you run it
 
-- An Entra app registration for reads only, with these Microsoft Graph application permissions and admin consent: `IdentityRiskyUser.Read.All`, `IdentityRiskEvent.Read.All`, `ThreatHunting.Read.All`, `RoleManagement.Read.Directory`. Optional for group-held roles: `GroupMember.Read.All`. Keep the write permissions of this pack in a separate app (see entra-session-revoke).
+- An Entra app registration for reads only, with these Microsoft Graph application permissions and admin consent: `IdentityRiskyUser.Read.All`, `IdentityRiskEvent.Read.All`, `ThreatHunting.Read.All`, `RoleManagement.Read.Directory`. Optional for group-held roles: `GroupMember.Read.All`. Keep the write permissions of this pack in a separate app.
 - Scope honesty: `ThreatHunting.Read.All` reads every advanced hunting table in the tenant. Microsoft offers no narrower scope for hunting. Keep this app's secret in the agent's secret store only.
 - Licences: Microsoft Entra ID P2 for risky users, for premium detections, and for data in the `EntraIdSignInEvents` hunting table. Microsoft Defender XDR for advanced hunting. Without P2, premium detection types such as `anomalousToken` arrive as `generic`, and the script reports that as a licence gap.
 - The agent gets its token from its configured connector or environment. Never ask the user to paste a secret.
@@ -97,7 +95,7 @@ Attacker text seen
 - After: one read run and a review of one summary. Expected 15 to 30 minutes for 25 users, with the evidence saved for audit.
 - Why we recommend it: most weekend risky users are travel and VPN noise. The real cases hide among them. The rubric puts token detections and password-known detections ahead of location, and counts a device only with a known IP. Manual triage often goes wrong there.
 - What Microsoft already ships: the portal lists and filters risky users and can dismiss or confirm several at once. Risk-based Conditional Access lets users self-remediate. Defender XDR automatic attack disruption can contain some accounts by itself. This skill adds the joined evidence per user, the sign-in baseline and a written call you can audit. If your tenant has none of the noise this skill sorts, you do not need it.
-- All values: expected, not measured.
+- All values are estimates.
 
 ## Permissions
 

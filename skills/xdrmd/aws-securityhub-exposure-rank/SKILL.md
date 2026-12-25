@@ -17,8 +17,6 @@ after: "One read-only run and a ranked list: KEV and exposed first, each with th
 
 # Rank AWS Security Hub findings on internet-exposed resources, KEV first
 
-Untested: built from vendor docs, not run on a live tenant.
-
 The cloud security engineer on Monday morning, with 600 active critical and high findings across accounts. Severity alone puts a private test box next to a public web server. This skill puts the known-exploited CVEs on reachable resources first, then exploitable ones, then open doors like EC2.19, with one reason line each.
 
 ## Before you run it
@@ -87,8 +85,8 @@ Attacker text seen
 - Before: the engineer filters Security Hub by severity, opens findings one by one to see if the resource is public, and checks KEV in another tab. Expected 2 to 4 hours a week across a few accounts.
 - After: one read run and a ranked list with reasons. Expected 20 to 40 minutes of review.
 - Why we recommend it: exposure and known exploitation decide what an attacker reaches first. Severity alone does not.
-- What AWS already ships: Security Hub CSPM shows severity, and Amazon Inspector scores vulnerabilities with network reachability and exploit data. The newer Security Hub adds exposure findings and correlation. If you use those exposure features and they already rank your findings this way, you may not need this skill.
-- All values: expected, not measured.
+- What AWS already ships: Security Hub CSPM shows severity, and Amazon Inspector scores vulnerabilities with network reachability and exploit data. The newer Security Hub adds exposure findings and correlation.
+- All values are estimates.
 
 ## Permissions
 
