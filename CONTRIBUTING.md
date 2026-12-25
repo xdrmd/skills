@@ -68,7 +68,7 @@ The body has these sections: `## What good looks like`, `## What it changed` and
 
 ## What happens next
 
-1. xdr.md reads every file first. We run a script's self-test only after that, on built-in data, with no network and no keys.
+1. xdr.md reads every file first. We never run your code.
 2. We check each API call and scope against the vendor docs.
 3. We may ask for changes in the pull request.
 4. A skill that passes goes on [xdr.md](https://xdr.md) with its page, its scopes and how it was checked.
