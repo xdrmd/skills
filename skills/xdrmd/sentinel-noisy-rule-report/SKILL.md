@@ -103,6 +103,6 @@ Hand-off: out/sentinel-noisy-rule-report-2026-12-21.json
 
 | System | Permission or scope (exact name) | Read or write | Step | Checked |
 |---|---|---|---|---|
-| Log Analytics workspace | Microsoft Sentinel Reader, or Log Analytics Reader; token scope `https://api.loganalytics.io/.default` (query API) | Read | 2 | vendor docs, Dec 2026 |
+| Log Analytics workspace | Microsoft Sentinel Reader; token scope `https://api.loganalytics.io/.default` (query API) | Read | 2 | vendor docs, Dec 2026 |
 | Microsoft Sentinel | Microsoft Sentinel Reader; `alertRules` list, api-version 2025-09-01 | Read | 3 | vendor docs, Dec 2026 |
 | Microsoft Graph | `SecurityIncident.Read.All` (application), fallback only | Read | 4 | vendor docs, Dec 2026 (rule key from `detectorId`: verify in your tenant) |
