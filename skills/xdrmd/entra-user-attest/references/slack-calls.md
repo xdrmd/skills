@@ -8,7 +8,7 @@ Read this at steps 2, 4 and 6. Every call uses the bot token from the agent's co
 GET https://slack.com/api/users.lookupByEmail?email={email}
 ```
 
-- Scope: `users:read.email` (bot token). Checked on the Slack method page, Dec 2026.
+- Scopes: `users:read` and `users:read.email` (bot token). Checked on the Slack method page, Dec 2026.
 - Run it once for each email in `lookups_needed`. Save all responses in one file, `lookups.json`, keyed by the email: `{"user-01@example.invalid": {"ok": true, "user": {...}}, ...}`.
 - `users_not_found` puts the user on the unreachable list. `missing_scope`, `invalid_auth`, `not_authed`, `token_revoked`, `token_expired`, `account_inactive`, `ratelimited` or `no_permission` stop the script: fix the read and run again.
 

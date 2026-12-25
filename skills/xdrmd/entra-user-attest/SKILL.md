@@ -32,7 +32,7 @@ The identity engineer on Monday at 09:00, with the weekend's risky users already
 ## Before you run it
 
 - The `triage.json` from entra-risky-user-triage, from this run of triage. The script refuses a file with another schema. It does not check the file's age: check `generated_at` yourself and run triage again if it is older than a day.
-- A Slack app with a bot token that has `users:read.email`, `im:write`, `chat:write` and `im:history`. Use the agent's configured Slack connector or environment. Never ask the user to paste a token. This skill needs no Microsoft Graph permission.
+- A Slack app with a bot token that has `users:read`, `users:read.email`, `im:write`, `chat:write` and `im:history`. Use the agent's configured Slack connector or environment. Never ask the user to paste a token. This skill needs no Microsoft Graph permission.
 - `attest-config.json` in your own repo, outside the run folder: the sender name, the answer window in working hours, your working hours and `approvers`. Format in [references/slack-calls.md](references/slack-calls.md), section 5. `approvers` is required: each allowed approver's name, with every ID they have (Entra object ID, UPN, email, Slack user ID). Without the list, or with a name that is not on it, no call is released.
 - The limit of this check: the script checks the approval record that your agent writes. It cannot prove that a person said yes. So also turn on your agent's own approval prompt for the Slack `chat.postMessage` call, so that a person confirms the call itself.
 - The script releases a call only when the approver is on the `approvers` list, is not a user in the batch, and the approval is newer than the plan and at most 60 minutes old. After that, ask again.
@@ -68,7 +68,7 @@ Copy this checklist and tick each item.
    - `alarms` must be empty. An alarm means a send the log cannot tie to the approval. Stop and tell the identity lead.
    - `incomplete: true` means a read failed. Fix the read and run `collect` again. A failed read is never silence.
    - Read [references/answer-rubric.md](references/answer-rubric.md). Write `out/entra-user-attest-<date>.md`: counts per answer, then the escalated users first, then each "yes" with its match flags, then "Attacker text seen".
-8. Pass `out/entra-user-attest-<date>.json` to entra-session-revoke for every user in `escalated_to_identity_lead`. The identity lead approves each revoke, one user at a time.
+8. Pass `out/entra-user-attest-<date>.json` to the identity lead, who approves each revoke in `escalated_to_identity_lead`, one user at a time. Your lead revokes the user's sessions in Microsoft Entra ID.
 
 ## What good looks like
 
@@ -105,7 +105,7 @@ Attacker text seen
 
 | System | Permission or scope (exact name) | Read or write | Step | Checked |
 |---|---|---|---|---|
-| Slack | `users:read.email` (bot) | Read | 2 | vendor docs, Dec 2026 |
+| Slack | `users:read`, `users:read.email` (bot) | Read | 2 | vendor docs, Dec 2026 |
 | Slack | `im:write` (bot), for `conversations.open` | Write | 4 | verify in your tenant |
 | Slack | `chat:write` (bot), for `chat.postMessage` | Write | 4 | verify in your tenant |
 | Slack | `im:history` (bot), for `conversations.replies` and `conversations.history` | Read | 6 | vendor docs, Dec 2026 |

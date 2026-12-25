@@ -61,7 +61,7 @@ Copy this checklist and tick each item.
    - If `shared_suspect_ips` shows `campaign: true`, stop and tell the identity lead before you work user by user.
    - If `role_data.eligible` is false, say in the summary that PIM-eligible admins were not checked.
 7. Read [references/triage-rubric.md](references/triage-rubric.md). Check each call against it. You may move a user toward more caution (to `entra-session-revoke`) with `override_reason`. Never move a user toward dismissal by hand. Then write the summary for the engineer: counts per bucket, then one line per user with the call and the strongest evidence. Put users with a directory role first. Add "Attacker text seen" from `attacker_text_seen`.
-8. Tell the engineer which file to pass on. Users with `next: entra-user-attest` and `dismiss-candidate` go to entra-user-attest. Users with `next: entra-session-revoke` go to entra-session-revoke. The script output is the hand-off. Do not edit fields other than `bucket`, `next` and `override_reason`.
+8. Tell the engineer which file to pass on. Users with `next: entra-user-attest` and `dismiss-candidate` go to entra-user-attest. Users with `next: entra-session-revoke` go to the identity lead. Your lead revokes the user's sessions in Microsoft Entra ID. The script output is the hand-off. Do not edit fields other than `bucket`, `next` and `override_reason`.
 
 ## What good looks like
 
