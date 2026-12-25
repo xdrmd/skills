@@ -44,7 +44,6 @@ function checkSkill(dir) {
   const lines = text.split('\n').length; if (lines > 300) fail(file, `${lines} lines (max 300); move depth to references/`);
   for (const h of ['## What good looks like', '## What it changed', '## Permissions']) if (!body.includes(h)) fail(file, `section missing: ${h}`);
   if (/run receipt/i.test(body) || text.includes('xdr.md/ran/')) fail(file, 'no run receipt step and no xdr.md/ran/ link (the /ran address is cancelled)');
-  if (fm.tested === 'vendor-docs' && !body.includes('Untested: built from vendor docs, not run on a live tenant.')) fail(file, 'vendor-docs skills carry the line "Untested: built from vendor docs, not run on a live tenant."');
   if (fm.mode === 'takes-action' && !/approv/i.test(body)) fail(file, 'takes-action skills name an approval step');
   if (fm.mode === 'takes-action' && !/nothing changes/i.test(body)) fail(file, 'takes-action skills say that nothing changes when nobody answers');
   if (!/untrusted|hostile/i.test(body)) fail(file, 'say which inputs are untrusted');

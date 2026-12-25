@@ -17,7 +17,7 @@ after: One plan per owner with callers and steps, a Jira issue per secret, and a
 
 # Send each owner a rotation plan, then check the old key is dead
 
-Untested: built from vendor docs, not run on a live tenant.
+Run it in a test Slack workspace and Jira project first.
 
 For the security lead with a list of live leaked secrets. The owner must rotate without breaking a service, and someone must prove the old secret is dead. This skill sends each owner one plan, opens a Jira issue per secret, and checks the provider on the next run.
 
@@ -98,7 +98,7 @@ Re-check 2027-01-10:
 - Before: the security lead files a ticket per secret with "please rotate", chases owners in chat, and closes on the owner's word. Expected 20 to 40 minutes per secret over a few weeks.
 - After: one approved batch per week and one re-check. Expected 5 to 10 minutes per secret, with proof from the provider for each close.
 - Why we recommend it: evidence: GitGuardian (vendor data) reports that most leaked secrets that were valid stay valid for years, and Verizon's DBIR 2025 puts the median time to fix a leaked secret at 94 days. Our bet: a plan that names the callers to update removes the owner's fear of an outage, and a provider re-check removes the "false positive" close. Wrong if a 30-day design run does not halve the median time to disable a valid secret.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

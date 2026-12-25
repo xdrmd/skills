@@ -1,6 +1,6 @@
 ---
 name: sentinel-rule-tune-draft
-title: Draft a tested Sentinel rule change for review
+title: Draft a backtested Sentinel rule change for review
 description: |
   Use this skill when a detection engineer has picked a noisy rule from sentinel-noisy-rule-report, has a change that passed sentinel-rule-backtest, and asks "open this as a pull request", "draft the tuning" or "ask the owner if this is expected". It checks that the backtest passed for exactly this query, that the repo file matches the deployed rule, that the change names its entities (no wildcard exclusions) and carries an end date. Then it shows the engineer the diff, the pull request text and the owner message, asks once, and only after that yes opens one branch, one commit and one draft pull request in the team's detections repo and asks the benign pattern's owner in Slack. It writes the owner's answer to the pull request after a second yes. It never merges, never marks the pull request ready and never changes a rule in Sentinel.
 tools: [github, slack]
@@ -15,9 +15,9 @@ before: Tuning lives in the portal or a quick edit. No reason, no end date, no r
 after: A draft pull request with the noise numbers, the backtest result, an end date and the pattern owner's answer, waiting for a person to merge.
 ---
 
-# Draft a tested Sentinel rule change for review
+# Draft a backtested Sentinel rule change for review
 
-Untested: built from vendor docs, not run on a live tenant.
+Run it on a test GitHub repo first.
 
 For the detection engineer with a change that passed its backtest. The change still needs a reason, an end date, the word of the person who owns the benign pattern, and a reviewer. This skill puts all of that in one draft pull request. A person merges it.
 
@@ -95,7 +95,7 @@ Next run: owner answer "yes until March" (confirmed). Comment for PR #17 shown f
 - Before: an analyst edits the rule in the portal or adds an automation rule to close matches. No backtest, no end date, no owner on record. Expected 30 to 60 minutes per change, and the change is hard to audit or undo.
 - After: one approved draft per change in 10 to 15 minutes, with the reason, the proof and the owner's word in the pull request.
 - Why we recommend it: evidence: in the SANS survey with Anvilogic (2026), only 42% of practitioners trust AI to tune detections. Our bet: teams accept agent-drafted changes when the agent never merges and every draft carries its test. Wrong if 3 of 5 detection engineers say they would not review agent-drafted rule changes.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

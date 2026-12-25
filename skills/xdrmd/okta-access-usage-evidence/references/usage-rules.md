@@ -9,7 +9,7 @@ Read this at step 6. These are our rules. Okta does not set them.
 - An assignment through a group shows the group. The owner removes the group, or the person from the group, not the app assignment.
 - The owner is the manager (`managerId`, then a `manager` field that is an email), then the app owner in config. With neither, `owner_key` is null and the item goes to the IAM lead. "No manager" is added to an item that is already an exception. On its own it is not an access problem.
 - Access far wider than peers is out of v1: it needs a peer model.
-- An app in `high_privilege_apps` makes its items `privilege: high`. access-owner-attest escalates silence on those.
+- An app in `high_privilege_apps` makes its items `privilege: high`. The IAM lead follows up when an owner of one does not answer.
 
 | Rule | Fires when |
 |---|---|

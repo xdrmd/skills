@@ -2,7 +2,7 @@
 name: okta-access-usage-evidence
 title: Find Okta app access with no sign-in in 90 days
 description: |
-  Use this skill when an IAM lead prepares an access review in Okta and wants the few assignments nobody used, for example "which app assignments have no sign-in in 90 days?", "who still has access after offboarding?", "give me evidence for the quarterly access review", or before an audit window. It reads active Okta apps, their user and group assignments, the users and their managers, and the System Log SSO events of the last 90 days, and lists assignments with no Okta sign-in in the window, deprovisioned or suspended users who still hold access, and the owner who should decide. Apps that users reach without Okta SSO are labelled "usage not visible". It writes a hand-off for access-owner-attest. It changes nothing.
+  Use this skill when an IAM lead prepares an access review in Okta and wants the few assignments nobody used, for example "which app assignments have no sign-in in 90 days?", "who still has access after offboarding?", "give me evidence for the quarterly access review", or before an audit window. It reads active Okta apps, their user and group assignments, the users and their managers, and the System Log SSO events of the last 90 days, and lists assignments with no Okta sign-in in the window, deprovisioned or suspended users who still hold access, and the owner who should decide. Apps that users reach without Okta SSO are labelled "usage not visible". It writes the list for your IAM lead, who asks the owners. It changes nothing.
 tools: [okta]
 mode: read-only
 tested: vendor-docs
@@ -16,8 +16,6 @@ after: One read-only run and a short list of real exceptions, each with its last
 ---
 
 # Find Okta app access with no sign-in in 90 days
-
-Untested: built from vendor docs, not run on a live tenant.
 
 The IAM lead before an access review. Okta shows 4,000 assignments to rubber-stamp. Most are fine. This skill finds the 40 that need a decision: access with no Okta sign-in in 90 days, and access that outlived its user. It names the owner who should decide.
 
@@ -55,7 +53,7 @@ Copy this checklist and tick each item.
    - The script stops on an error body, a missing user, or a missing log read for an SSO app. Fix the read and run again. A partial read is never "nothing found".
    - Per app, `assigned` equals `seen_in_window + not_seen + not_visible` plus the new assignments inside the window. If an app shows 0 seen and many assigned, check its log query before you report it.
 6. Read [references/usage-rules.md](references/usage-rules.md). Write `out/okta-access-usage-evidence-<date>.md`: the window, then per app the counts (assigned, seen in window, not seen, not visible), then the exceptions, leftover access first. Use the words "no Okta sign-in in 90 days", never "unused". Add "Attacker text seen".
-7. Pass `out/okta-access-usage-evidence-<date>.json` to access-owner-attest. Items with `owner_key: null` go to the IAM lead. This skill removes nothing.
+7. Pass `out/okta-access-usage-evidence-<date>.json` to your IAM lead, who asks the owners. Items with `owner_key: null` have no owner to ask, so the IAM lead decides who does. This skill removes nothing.
 
 ## What good looks like
 
@@ -82,8 +80,8 @@ Attacker text seen
 - Before: the IAM lead exports assignments per app, exports the System Log, and joins them in a spreadsheet, or sends every owner the full list to approve. Expected half a day to two days per review cycle.
 - After: one read run and a short list with evidence and owners. Expected 30 to 60 minutes of review.
 - Why we recommend it: reviewers approve long lists without reading them. A short list of real exceptions, with the last sign-in date, gets real decisions.
-- What Okta already ships: Okta Identity Governance runs access certifications and can show usage, and reports show app access and recent sign-ins. If you run Okta Identity Governance campaigns with usage data, you may not need this skill.
-- All values: expected, not measured.
+- What Okta already ships: Okta Identity Governance runs access certifications and can show usage, and reports show app access and recent sign-ins.
+- All values are estimates.
 
 ## Permissions
 

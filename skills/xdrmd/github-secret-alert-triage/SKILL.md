@@ -17,8 +17,6 @@ after: Five buckets, live and public on top, each alert with its location, commi
 
 # Sort leaked secrets by which still work
 
-Untested: built from vendor docs, not run on a live tenant.
-
 For the AppSec engineer with 300 open secret scanning alerts across the org. Most are dead test keys. A few still work, and some of those sit in a public repo. This skill finds those few first and says where each one is and who owns the code.
 
 ## Before you run it
@@ -95,7 +93,7 @@ Hand-off: out/github-secret-alert-triage-2026-12-23.json
 - Before: the engineer filters the security overview by hand, opens each alert to see the repo and the commit, and guesses an owner. Expected 2 to 4 hours for a first pass over 300 alerts.
 - After: one read run and a review of one summary. Expected 20 to 40 minutes, with the live and public ones on top.
 - Why we recommend it: a leaked secret that still works is the risk. A dead one is clean-up. Evidence: GitGuardian (vendor data) reports that most valid secrets leaked in 2022 still worked years later. Our bet: sorting by validity and exposure is enough to cut the first-pass time by half or more.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

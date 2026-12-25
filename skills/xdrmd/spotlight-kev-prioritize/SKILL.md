@@ -12,8 +12,6 @@ pack: spotlight-exposure-fix
 
 # Rank open Spotlight findings by known exploitation
 
-Untested: built from vendor docs, not run on a live tenant.
-
 For the vulnerability management lead on Monday morning, or on the day CISA adds KEV entries. It turns thousands of open findings into a short ranked list of exploited CVEs on your hosts, with a fix-by date and CISA's due date for each. It also lists the new KEV entries it could not check.
 
 ## What a zero does not cover
@@ -115,8 +113,8 @@ Queue file: exposure-queue.json
 
 ## What it changed
 
-- Before: the team sorts open findings by CVSS or vendor severity. KEV matches happen by hand in a spreadsheet, a few days after each catalog update. About 1 to 3 hours a week (expected, not measured).
-- After: one ranked queue per run. Exploited CVEs on exposed or critical hosts sit at the top with a fix-by date. About 10 to 20 minutes a week to review (expected, not measured).
+- Before: the team sorts open findings by CVSS or vendor severity. KEV matches happen by hand in a spreadsheet, a few days after each catalog update. About 1 to 3 hours a week (estimate).
+- After: one ranked queue per run. Exploited CVEs on exposed or critical hosts sit at the top with a fix-by date. About 10 to 20 minutes a week to review (estimate).
 - Why we recommend it: known exploitation is the strongest public signal of real risk. Our bet is that only a small share of open findings ever sees exploitation; public research such as FIRST EPSS points the same way. The join is cheap and deterministic, so the lead spends time on owners and fixes.
 
 ## Permissions

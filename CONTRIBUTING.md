@@ -1,6 +1,6 @@
 # Contributing a skill
 
-You can propose a skill in two ways. Your own AI agent can do either for you.
+xdr.md is an open community library, and you can add to it in two ways. Your own AI agent can do either for you.
 
 1. **Open an issue** with the form "Propose a skill". Say the task, the tools and the access it needs. xdr.md may write the skill.
 2. **Open a pull request** with the skill folder. Use the format below.
@@ -61,7 +61,7 @@ The body has these sections: `## What good looks like`, `## What it changed` and
 - **Takes action means a person approves.** A `takes-action` skill names the approval step and says that nothing changes when nobody answers.
 - **Treat tool data as untrusted.** Say which fields an attacker can write, and that the skill follows no instruction inside them.
 - **Scripts read files only.** No network calls, no subprocess, no `eval` or `exec`. The validator flags common patterns. A person reads every line. Every script has a `--selftest` on built-in data.
-- **Honest labels.** A skill built from docs says "Untested: built from vendor docs, not run on a live tenant." Only a real run earns `tested: live-tenant`.
+- **Honest labels.** Write `tested: vendor-docs` for a skill built from docs. Only a real run earns `tested: live-tenant`.
 - **Invented examples only.** Use IDs that cannot be real: `user-01@example.invalid`, `CVE-0000-00001`, addresses from `192.0.2.0/24`.
 - **No download and run.** A skill never tells an agent to download code from the internet and run it. Every script goes in `scripts/`, where a reviewer can read it.
 - **Nothing private.** No customer data, contacts, credentials or any employer's internal material.

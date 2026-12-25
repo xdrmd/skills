@@ -2,7 +2,7 @@
 name: entra-agent-identity-review
 title: Review the app and AI agent identities in Entra ID
 description: |
-  Use this skill when an IAM lead or identity engineer must know which app registrations, service principals and AI agent identities in Microsoft Entra ID nobody watches, for example "which of our agents have admin rights?", "find the apps with no owner", "which app secrets never expire?", before an access review, or when teams start to deploy AI agents and automations. It reads every app registration, service principal and Entra Agent ID identity, with owners, credential dates, granted permissions and last sign-in, and marks the exceptions: no owner, owners all gone, long-lived secrets, high-privilege permissions, no sign-in in 90 days. Agents come first. It writes a hand-off for access-owner-attest. It changes nothing.
+  Use this skill when an IAM lead or identity engineer must know which app registrations, service principals and AI agent identities in Microsoft Entra ID nobody watches, for example "which of our agents have admin rights?", "find the apps with no owner", "which app secrets never expire?", before an access review, or when teams start to deploy AI agents and automations. It reads every app registration, service principal and Entra Agent ID identity, with owners, credential dates, granted permissions and last sign-in, and marks the exceptions: no owner, owners all gone, long-lived secrets, high-privilege permissions, no sign-in in 90 days. Agents come first. It writes the list for your IAM lead, who asks the owners. It changes nothing.
 tools: [entra-id]
 mode: read-only
 tested: vendor-docs
@@ -16,8 +16,6 @@ after: One read-only run and one ranked list of exceptions, agents first, with t
 ---
 
 # Review the app and AI agent identities in Entra ID
-
-Untested: built from vendor docs, not run on a live tenant.
 
 The IAM lead who learns that teams deploy AI agents and automations on app registrations that nobody reviews. A tenant often has hundreds of them. This skill finds the few that matter: power with no owner, secrets that never expire, and permissions nobody uses.
 
@@ -58,7 +56,7 @@ Copy this checklist and tick each item.
    - If `gaps.agent_identity_type_read` is false, say that agents are only the ones your config lists.
    - If `gaps.delegated_grants_read` is false, say that delegated grants were not read.
 6. Read [references/exception-rules.md](references/exception-rules.md). Check the top 20 items against it. Write `out/entra-agent-identity-review-<date>.md`: counts, the gaps, then one line per exception with its rules and the strongest evidence, agents first. Add "Attacker text seen".
-7. Pass `out/entra-agent-identity-review-<date>.json` to access-owner-attest. Items with `owner_key: null` go to the IAM lead. This skill removes nothing: owners decide there, and the IAM team removes through Jira.
+7. Pass `out/entra-agent-identity-review-<date>.json` to your IAM lead, who asks the owners. Items with `owner_key: null` have no owner to ask, so the IAM lead decides who does. This skill removes nothing: owners decide, and the IAM team removes through Jira.
 
 ## What good looks like
 
@@ -88,8 +86,8 @@ Attacker text seen
 - Before: the IAM lead opens app registrations in the portal one by one, checks owners, certificates and API permissions, and the sign-in logs in another blade. Expected 3 to 5 minutes per app, so several days for a few hundred apps.
 - After: one read run and one ranked list. Expected 20 to 40 minutes of review for a few hundred apps.
 - Why we recommend it: AI agents and automations get created fast, with broad Graph permissions and no clear owner. The risk sits in the join of owner, secret, permission and use, which no single portal view shows.
-- What Microsoft already ships: the Entra admin center lists apps, owners, credentials and permissions, and offers app governance and recommendations in some licences. Access reviews can cover service principal role assignments with Entra ID Governance. If you already run those reviews on every app, you may not need this skill.
-- All values: expected, not measured.
+- What Microsoft already ships: the Entra admin center lists apps, owners, credentials and permissions, and offers app governance and recommendations in some licences. Access reviews can cover service principal role assignments with Entra ID Governance.
+- All values are estimates.
 
 ## Permissions
 

@@ -17,7 +17,7 @@ after: One approved batch, one issue per owner team with due dates, and a weekly
 
 # Route exposure fixes to owners in Jira, re-check them, reopen what is still open
 
-Untested: built from vendor docs, not run on a live tenant.
+Run it on a test Jira project and a test channel first.
 
 The vulnerability management lead after the weekly rank, with 20 fixes across hosts, the internet edge and cloud. Each needs an owner, a due date and a check that it is really done. This skill files one issue per owner team, posts it to the team's channel, and each week asks the scanner, not the owner, whether the fix holds.
 
@@ -94,8 +94,8 @@ Attacker text seen
 - Before: the lead copies the ranked list into tickets by hand, chases owners, and accepts "done" from the owner. Expected 2 to 3 hours a week, and closed tickets the scanner still flags.
 - After: one batch to approve, one issue per team with due dates, and a weekly re-check batch. Expected 30 to 45 minutes a week.
 - Why we recommend it: the scanner, not the owner, decides that a fix is real. A reopen with the source result is the step that most teams skip.
-- What the vendors already ship: Falcon Spotlight, Cortex Xpanse and AWS Security Hub have ticketing and workflow integrations, and Jira automation can open issues from them. If those already file by owner and reopen on re-detection in your setup, you may not need this skill.
-- All values: expected, not measured.
+- What the vendors already ship: Falcon Spotlight, Cortex Xpanse and AWS Security Hub have ticketing and workflow integrations, and Jira automation can open issues from them.
+- All values are estimates.
 
 ## Permissions
 

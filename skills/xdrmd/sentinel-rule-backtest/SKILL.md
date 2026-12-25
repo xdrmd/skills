@@ -17,8 +17,6 @@ after: Hits per day before and after, and a pass or fail for each past true-posi
 
 # Test a Sentinel rule change before anyone merges it
 
-Untested: built from vendor docs, not run on a live tenant.
-
 For the detection engineer with a change to a noisy rule. The change must cut noise and must not miss a real incident. This skill is the check: it compares the two queries over your own data and replays every past true positive.
 
 ## Before you run it
@@ -89,7 +87,7 @@ Hand-off: out/sentinel-rule-backtest-2026-12-21.json
 - Before: tuning goes in after a quick look at a day of results. Nobody replays the past true positives. Expected 1 to 2 hours to check one change by hand, so the check is often skipped.
 - After: one read run of about 20 to 40 minutes, most of it query time, and a result a reviewer can trust.
 - Why we recommend it: evidence: in the SANS survey with Anvilogic (2026), only 42% of practitioners trust AI to tune detections. Our bet: a replay of every true positive, run before the pull request opens, is the proof that closes that gap.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

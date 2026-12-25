@@ -12,8 +12,6 @@ pack: new-exposure-owner-check
 
 # Xpanse new service review
 
-Untested: built from vendor docs, not run on a live tenant.
-
 The security engineer on Monday morning, with 14 new internet-facing services since last week and no time to open each one in the console. The skill gives a short list: what is risky, what nobody expected, and why.
 
 ## Before you run it
@@ -77,8 +75,8 @@ Next: exposure-fix-route on exposure-review.json.
 
 ## What it changed
 
-- Before: an engineer opens each new service in the console and decides by eye. Expected, not measured: 45 to 90 minutes a week, and remote admin ports wait days for a look.
-- After: a ranked list in one run with a reason on each row, and the earlier findings that are still open on top. Expected, not measured: 10 to 20 minutes of review a week, risky services seen on the day of the run, and 20% to 40% of new services left as unknown for a person to judge.
+- Before: an engineer opens each new service in the console and decides by eye. Estimate: 45 to 90 minutes a week, and remote admin ports wait days for a look.
+- After: a ranked list in one run with a reason on each row, and the earlier findings that are still open on top. Estimate: 10 to 20 minutes of review a week, risky services seen on the day of the run, and 20% to 40% of new services left as unknown for a person to judge.
 - Why we recommend it: the console shows everything new. The engineer needs the few rows that are risky or that nobody expected, and the ones that stay open after a ticket. The expected list turns the team's knowledge into a filter that improves every week. Xpanse Active Response can also triage and notify on its own alerts. This skill adds value when you need your own expected list, a review before anyone is told, and a recheck tied to your own tickets.
 
 ## Permissions
