@@ -1,0 +1,56 @@
+name: Propose a skill
+description: Ask for a skill for a task in a security tool you already run. Your AI agent can fill this in.
+title: "Skill: <task> in <tool>"
+labels: ["skill-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Put no customer data, internal names, real IDs, secrets or tokens in this form. It is public.
+  - type: textarea
+    id: task
+    attributes:
+      label: The task
+      description: What should the agent do, and what should you get at the end?
+      placeholder: Sort the weekend's risky users into travel, token theft, credential use or unknown, with the evidence.
+    validations:
+      required: true
+  - type: input
+    id: who
+    attributes:
+      label: Who runs it, and when
+      placeholder: SOC engineer, Monday morning
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: The tools
+      description: Product names, for example Microsoft Defender XDR, CrowdStrike Falcon, Okta, Slack, Jira.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Should it change anything?
+      options:
+        - No, read only
+        - Yes, after a person approves each change
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How you do it today
+      description: The steps and the time it takes, if you know.
+  - type: textarea
+    id: docs
+    attributes:
+      label: Vendor docs
+      description: Links to the public API or product docs the skill needs.
+  - type: checkboxes
+    id: write
+    attributes:
+      label: Writing it yourself?
+      options:
+        - label: I will open a pull request with the skill in the format of CONTRIBUTING.md.
