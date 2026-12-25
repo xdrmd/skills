@@ -5,7 +5,7 @@ Read this at step 7. These are our rules. Microsoft does not set them.
 | Answer in the hand-off | What it means | What the agent does |
 |---|---|---|
 | `yes` | The user says the sign-in was theirs | Show it to the analyst with the match result. Never close or dismiss the case on it |
-| `no` | The user says it was not them | Escalate to the identity lead, `next: entra-session-revoke` |
+| `no` | The user says it was not them | Escalate to the identity lead, `next: identity-lead` |
 | `silent` | No answer by the deadline (working hours only) | Escalate to the identity lead |
 | `deleted` | The message or its thread is gone | Escalate. Someone may have hidden the question |
 | `unclear` | A reply with no clear yes or no, or both | Escalate |
@@ -25,4 +25,4 @@ Read this at step 7. These are our rules. Microsoft does not set them.
 
 - `likely-token-theft`: the attacker may read the user's chat. A question warns them.
 - `likely-credential-use`: someone else knows the password, and may hold more.
-- A directory role, or triage `next: entra-session-revoke`: the identity lead decides, not the user.
+- A directory role, or triage `next: identity-lead`: the identity lead decides, not the user.

@@ -58,8 +58,8 @@ Copy this checklist and tick each item.
    - The script stops when a saved file holds an error body or an unfollowed `@odata.nextLink`. Fix the read and run again. A partial read is never "nothing found".
    - If `shared_suspect_ips` shows `campaign: true`, stop and tell the identity lead before you work user by user.
    - If `role_data.eligible` is false, say in the summary that PIM-eligible admins were not checked.
-7. Read [references/triage-rubric.md](references/triage-rubric.md). Check each call against it. You may move a user toward more caution (to `entra-session-revoke`) with `override_reason`. Never move a user toward dismissal by hand. Then write the summary for the engineer: counts per bucket, then one line per user with the call and the strongest evidence. Put users with a directory role first. Add "Attacker text seen" from `attacker_text_seen`.
-8. Tell the engineer which file to pass on. Users with `next: entra-user-attest` and `dismiss-candidate` go to entra-user-attest. Users with `next: entra-session-revoke` go to the identity lead. Your lead revokes the user's sessions in Microsoft Entra ID. The script output is the hand-off. Do not edit fields other than `bucket`, `next` and `override_reason`.
+7. Read [references/triage-rubric.md](references/triage-rubric.md). Check each call against it. You may move a user toward more caution (to `identity-lead`) with `override_reason`. Never move a user toward dismissal by hand. Then write the summary for the engineer: counts per bucket, then one line per user with the call and the strongest evidence. Put users with a directory role first. Add "Attacker text seen" from `attacker_text_seen`.
+8. Tell the engineer which file to pass on. Users with `next: entra-user-attest` and `dismiss-candidate` go to entra-user-attest. Users with `next: identity-lead` go to the identity lead. Your lead revokes the user's sessions in Microsoft Entra ID. The script output is the hand-off. Do not edit fields other than `bucket`, `next` and `override_reason`.
 
 ## What good looks like
 
@@ -67,16 +67,16 @@ Invented example, format only. Every ID, user, host and address below is made up
 
 ```
 Risky users at risk: 25   (run 2026-12-21 09:04 UTC)
-  likely-token-theft     2   -> entra-session-revoke
-  likely-credential-use  1   -> entra-session-revoke
+  likely-token-theft     2   -> identity-lead
+  likely-credential-use  1   -> identity-lead
   known-travel-or-vpn   14   (5 known device -> dismiss candidate, 8 egress only -> ask the user,
-                              1 role holder -> entra-session-revoke)
+                              1 role holder -> identity-lead)
   unknown                8   -> ask the user
 Licence gap: none (0 generic detections).
 Shared suspect IPs: 203.0.113.40 (2 users). No campaign (5 or more users).
 
 Role holders first
-  user-07@example.invalid  Security Administrator (eligible)  known-travel-or-vpn  -> entra-session-revoke (role holder)
+  user-07@example.invalid  Security Administrator (eligible)  known-travel-or-vpn  -> identity-lead (role holder)
 Egress list: 6 ranges, sha256 3f2a9c1d07be (unchanged since last run)
 
 Calls

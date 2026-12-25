@@ -244,7 +244,7 @@ def triage_user(ru, dets, signins, alerts, nets, min_days, baseline=None, succes
         return clean(hit.get("IPAddress")) + " (" + country + new + ")"
 
     r = out["reasons"]
-    revoke = "entra-session-revoke"
+    revoke = "identity-lead"
     if not dets:
         r.append("no detections in the window: widen {start} or check detections.json")
         return out
@@ -375,7 +375,7 @@ def run(a):
                                  c_by.get(uid, []) if succ is not None else None))
     for u in users:
         if u["user_id"] in include and u["bucket"] != "skipped":
-            u["next"] = "entra-session-revoke"
+            u["next"] = "identity-lead"
             u["reasons"].append("named by the identity lead (--include-user), risk state " + str(u["risk_state"]))
     missing = sorted(include - {u.get("id") for u in risky})
     groups = {}
@@ -386,7 +386,7 @@ def run(a):
     for u in users:
         if roles.get(u["user_id"]) and u["bucket"] != "skipped":
             u["privileged_roles"] = sorted(roles[u["user_id"]])
-            u["next"] = "entra-session-revoke"
+            u["next"] = "identity-lead"
             u["reasons"].append("holds or is eligible for a directory role: the identity lead decides")
     users.sort(key=lambda u: 0 if u.get("privileged_roles") else 1)
     counts = {}
@@ -431,12 +431,12 @@ def selftest():
 
     for t in ("passwordSpray", "userReportedSuspiciousActivity"):
         o = triage_user(user("u1"), [det("u1", t)], [], [], nets, 7)
-        assert o["next"] == "entra-session-revoke" and o["bucket"] == "likely-credential-use", (t, o)
+        assert o["next"] == "identity-lead" and o["bucket"] == "likely-credential-use", (t, o)
         n += 1
     o = triage_user(user("u2"), [det("u2", "suspiciousAuthenticationIdentifierReuse")], [], [], nets, 7)
     assert o["bucket"] == "likely-token-theft", o
     o = triage_user(user("u3"), [det("u3", "someNewType")], [], [], nets, 7)
-    assert o["next"] == "entra-session-revoke", o
+    assert o["next"] == "identity-lead", o
     replay = [sign("u4", "192.0.2.10", when=old), sign("u4", "203.0.113.5", rid="r-u4")]
     o = triage_user(user("u4"), [det("u4", "unlikelyTravel")], replay, [], nets, 7)
     assert o["next"] == "entra-user-attest" and o["explained_by"] is None, o
@@ -460,7 +460,7 @@ def selftest():
     # Round 2 bug: threat intelligence detections with no success went to self-attestation.
     for t in ("nationStateIP", "investigationsThreatIntelligence"):
         o = triage_user(user("u11"), [det("u11", t)], [], [], nets, 7)
-        assert o["next"] == "entra-session-revoke", (t, o)
+        assert o["next"] == "identity-lead", (t, o)
         n += 1
     # Round 2 bug: leaked password used from an in-country proxy (same country, new IP) went to attest.
     base = [sign("u12", "192.0.2.10", when=old, country="AA")]
