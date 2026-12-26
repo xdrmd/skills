@@ -2,11 +2,11 @@
 name: entra-agent-identity-review
 title: Find Entra ID apps and AI agents with no owner
 description: |
-  Use this skill when an IAM lead or identity engineer must know which app registrations, service principals and AI agent identities in Microsoft Entra ID nobody watches, for example "which of our agents have admin rights?", "find the apps with no owner", "which app secrets never expire?", before an access review, or when teams start to deploy AI agents and automations. It reads every app registration, service principal and Entra Agent ID identity, with owners, credential dates, granted permissions and last sign-in, and marks the exceptions: no owner, owners all gone, long-lived secrets, high-privilege permissions, no sign-in in 90 days. Agents come first. It writes the list for your IAM lead, who asks the owners. It changes nothing.
+  Use this skill when an IAM lead or identity engineer must know which app registrations, service principals and AI agent identities in Microsoft Entra ID nobody watches, for example "find the apps with no owner", "which app secrets never expire?", before an access review, or when teams start to deploy AI agents and automations. It reads every app registration, service principal and Entra Agent ID identity, with owners, credential dates, granted permissions and last sign-in, and marks the exceptions: no owner, owners all gone, long-lived secrets, high-privilege permissions, no sign-in in 90 days. Agents come first. It writes the list for your IAM lead, who asks the owners. It changes nothing.
 tools: [entra-id]
 mode: read-only
 tested: vendor-docs
-version: 0.1.2
+version: 0.1.3
 pack: least-privilege-access
 program: least-privilege-access
 gist: Lists Entra ID apps and AI agents with no owner, long-lived secrets, high privilege or no sign-in in 90 days. Read-only.
@@ -24,6 +24,7 @@ The IAM lead who learns that teams deploy AI agents and automations on app regis
 - An Entra app registration for reads only, with these Microsoft Graph application permissions and admin consent: `Application.Read.All`, `User.Read.All`, `AuditLog.Read.All`. Optional: `AgentIdentity.Read.All` (agent identities), `Directory.Read.All` (delegated grants; it reads most of the directory, so grant it only on purpose).
 - The agent gets its token from its configured connector or environment. Never ask the user to paste a secret.
 - `review-config.json` in your own repo, outside the run folder: your tenant ID, the Microsoft owner tenant, thresholds and your list of agent apps. Format in [references/queries.md](references/queries.md), section 9.
+- This skill does not read admin roles in Entra ID, so check those yourself. To also mark apps that can read files, sites, chats or mail across the tenant, add permissions such as `Files.Read.All`, `Sites.Read.All`, `Chat.Read.All`, `Chat.ReadWrite.All` and `Mail.Read` to `extra_high_privilege` in `review-config.json`. An agent identity can have a sponsor and still show as "no owner".
 - A run folder, for example `runs/2026-12-21-identities/`. All files below go there.
 
 ## Untrusted input
