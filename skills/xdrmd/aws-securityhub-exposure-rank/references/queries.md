@@ -37,7 +37,9 @@ Findings often carry resource tags. For resources with no owner tag in the findi
 tag:GetResources   {"ResourceARNList": ["<arn>", ...]}     (up to 100 ARNs per call)
 ```
 
-Join the pages into one `{"ResourceTagMappingList": [...]}`. Permission: `tag:GetResources`. Verify in your tenant: `AWSSecurityHubReadOnlyAccess` may not include it. If not, add it to the read role.
+Group the ARNs by account and Region, and call each group in its own account and Region, up to 100 ARNs per call. Join the results into one `{"ResourceTagMappingList": [...]}`. Send no pagination parameter with `ResourceARNList`: AWS rejects that. A resource missing from the reply has no tag, does not exist, or was asked for in the wrong account or Region. Checked Dec 8, 2026: https://docs.aws.amazon.com/resourcegroupstagging/latest/APIReference/API_GetResources.html.
+
+Permission: `tag:GetResources`. `AWSSecurityHubReadOnlyAccess` does not include it, so add it to the read role. Checked Dec 21, 2026: https://docs.aws.amazon.com/aws-managed-policy/latest/reference/AWSSecurityHubReadOnlyAccess.html.
 
 ## 4. CISA KEV (save as `kev.json`)
 

@@ -6,7 +6,7 @@ description: |
 tools: [jira, slack, teams, spotlight, xpanse, aws-security-hub]
 mode: takes-action
 tested: vendor-docs
-version: 0.1.1
+version: 0.1.2
 pack: vulnerability-exposure
 program: vulnerability-exposure
 gist: Sends each owner team one Jira issue with its ranked fixes and due dates, then re-checks the scanner each week and reopens what is not really fixed.

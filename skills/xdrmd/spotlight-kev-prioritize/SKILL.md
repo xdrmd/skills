@@ -6,13 +6,13 @@ description: |
 tools: [spotlight, cisa-kev]
 mode: read-only
 tested: vendor-docs
-version: 0.2.1
+version: 0.3.0
 pack: spotlight-exposure-fix
 ---
 
 # Rank open Spotlight findings by known exploitation
 
-For the vulnerability management lead on Monday morning, or on the day CISA adds KEV entries. It turns thousands of open findings into a short ranked list of exploited CVEs on your hosts, with a fix-by date and CISA's due date for each. It also lists the new KEV entries it could not check.
+For the vulnerability management lead on Monday morning, or on the day CISA adds KEV entries. It turns thousands of open findings into a short ranked list of exploited CVEs on your hosts, with a fix-by date and CISA's due date for each. It also lists the new KEV entries it could not check, and counts the open findings it left out of the queue.
 
 ## What a zero does not cover
 
@@ -56,11 +56,12 @@ For the vulnerability management lead on Monday morning, or on the day CISA adds
    - If `status` is `partial`, fewer records arrived than the API said (`gaps.records_missing`). Pull again. A partial queue is never handed on and never reported as full coverage.
    - If `items` is 0 and the tenant has open findings, check that the facets came back. Go back to step 1.
    - Read `coverage`. `coverage.lines` holds the coverage lines, and `coverage.not_checked`, `coverage.partly_checked` and `coverage.could_not_classify` hold the lists. Copy the lines into the summary exactly as written. Never shorten one, merge them or leave one out. When `status` is `ok`, the first two lines are the coverage lines and the rest are the three lists.
+   - Read `summary.left_out`. It counts the open findings that are not in the queue, because their CVE is not on KEV and CrowdStrike does not rate it critical (ExPRT). `without_exprt_rating` counts those with no rating. No rating is a gap. It does not mean low risk. `not_compared` counts open records with no usable CVE ID. They were not compared with KEV or ExPRT, so check them in Falcon. `without_host_id` counts findings that the host count leaves out. Copy `summary.left_out.line` into the summary exactly as written, also when the count is 0.
    - A zero means only this: Spotlight has no open finding for that CVE on hosts that run the Falcon sensor. It never means the team is clear. See "Wording rule".
-   - Each count in `gaps` is a blind spot (no hostname, exposure unknown, criticality unassigned, dates unknown). Report it. It is not a pass. Unknown exposure counts as unknown, never as "not exposed". `host_info.internet_exposure` and `host_info.asset_criticality` come from Falcon Exposure Management and from criticality that admins set. The script counts any exposure other than `Yes` or `No` (for example `Pending`) as unknown, and a criticality of `Pending` or `Unassigned` as unassigned.
+   - Each count in `gaps` is a blind spot (no CVE ID, unreadable record, no hostname, exposure unknown, criticality unassigned, dates unknown). Report it. It is not a pass. Unknown exposure counts as unknown, never as "not exposed". `host_info.internet_exposure` and `host_info.asset_criticality` come from Falcon Exposure Management and from criticality that admins set. The script counts any exposure other than `Yes` or `No` (for example `Pending`) as unknown, and a criticality of `Pending` or `Unassigned` as unassigned.
    - A hostname that is not a plain DNS name becomes `[invalid hostname]`, with `aid` kept and the item flagged. Find the host by `aid` in Falcon.
    - A mismatch means the feed and Spotlight's KEV flag disagree. The script trusts either source.
-5. **Write the summary.** Use the format in "What good looks like". Lead with P1 count and overdue count, then the two coverage lines. List the top 10 items. Give each item its `date_line`, which shows CISA's due date beside the fix-by date. Then suppressed KEV findings (each one), gaps, mismatches and flagged text. End with the three lists: "Not checked", "Partly checked" and "Could not classify". Print each list, also when it is empty. Follow the wording rule. Hand `exposure-queue.json` to `exposure-fix-route` only when `status` is `ok`.
+5. **Write the summary.** Use the format in "What good looks like". Lead with P1 count and overdue count, then the left-out line, then the two coverage lines. List the top 10 items. Give each item its `date_line`, which shows CISA's due date beside the fix-by date. Then suppressed KEV findings (each one), gaps, mismatches and flagged text. End with the three lists: "Not checked", "Partly checked" and "Could not classify". Print each list, also when it is empty. Follow the wording rule. Hand `exposure-queue.json` to `exposure-fix-route` only when `status` is `ok`.
 
    **Wording rule.**
    - Never write "no exposure", "not exposed", "all clear", "clean", "nothing found", "not affected", "no action needed", "you are safe" or words with the same meaning, about the tenant, a host, a CVE or a product.
@@ -69,7 +70,7 @@ For the vulnerability management lead on Monday morning, or on the day CISA adds
    - CISA's due date and the fix-by date are two facts. Show both. Never merge them, and never replace one with the other. CISA's due date is the date CISA sets for its required action (KEV field `dueDate`). The fix-by date comes from your SLA days.
    - If `status` is `no-data` or `partial`, print only the coverage line the script gives for that status. Never print the window counts as a result.
 
-Script input and output: `scripts/kev_join.py` reads the saved files and writes one JSON object to stdout with `status` (`ok`, `partial` or `no-data`), `summary`, `gaps`, `items` (ranked), `mismatches`, `suppressed_kev` and `coverage`. Each item carries `kev`, `kev_date_added`, `cisa_due_date`, `fix_by` and `date_line`. `coverage` carries the window, the routing heuristic's version, counts per state, the three lists and the ready lines for the summary. It uses no network and writes no other file.
+Script input and output: `scripts/kev_join.py` reads the saved files and writes one JSON object to stdout with `status` (`ok`, `partial` or `no-data`), `summary` (with `left_out`), `gaps`, `items` (ranked), `mismatches`, `suppressed_kev` and `coverage`. Each item carries `kev`, `kev_date_added`, `cisa_due_date`, `fix_by` and `date_line`. `coverage` carries the window, the routing heuristic's version, counts per state, the three lists and the ready lines for the summary. It uses no network and writes no other file.
 
 Native features first. Spotlight already filters on KEV (`cve.is_cisa_kev`) and ranks with ExPRT.AI. Falcon Exposure Management adds its own prioritization where you license it. This skill adds the feed join (so a gap between the two sources shows as a mismatch), a fix-by date that starts on the later of the KEV date and first seen (the rule in [references/priority-rubric.md](references/priority-rubric.md)), the suppressed-KEV check, the lists of new KEV entries that Spotlight cannot check, and a stable file the next skill reads.
 
@@ -80,6 +81,7 @@ Invented example, format only. Every ID, user, host and address below is made up
 ```
 KEV exposure, 2026-12-21 (KEV catalog 2026.12.20)
 P1: 14 items, 2 overdue · P2: 41 · P3: 22 · 9 CVEs on 63 hosts
+Left out of this queue: 1204 open findings (310 CVEs on 88 hosts) that are not on CISA's KEV list and not rated critical by CrowdStrike (ExPRT). 12 of them have no ExPRT rating. They are still open and stay in your normal patch cycle.
 Coverage: Spotlight checks only hosts that run the Falcon sensor. It cannot see network devices, vendor appliances, mobile, ICS/OT or hosted SaaS, so a zero for those products is not proof.
 New KEV entries, 2026-11-22 to 2026-12-21: 31. Checked on sensor hosts: 4. Partly checked: 12. Not checked: 12. Could not classify: 3. Lists at the end.
 

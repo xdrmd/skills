@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Join open Falcon Spotlight findings with the CISA KEV catalog and rank them. Version 0.2.1.
+"""Join open Falcon Spotlight findings with the CISA KEV catalog and rank them. Version 0.3.0.
 
 Usage:
   python3 -I -B kev_join.py <spotlight.json> <kev.json> --expect-total N
@@ -21,7 +21,8 @@ Input:
   --window-days    Days of new KEV entries in the coverage block, 1 to 365 (default 30).
                    The window is dateAdded from as-of minus (N - 1) days to as-of, both included.
 Output (stdout):   One JSON object: status, summary, gaps, items (ranked), mismatches,
-                   suppressed_kev, coverage.
+                   suppressed_kev, coverage. summary.left_out counts the open findings that are
+                   not in the queue, because they are neither on KEV nor rated critical.
 
 Coverage: Spotlight sees only hosts that run the Falcon sensor. The KEV data has no product
 type field, so the routing heuristic (ROUTING_RULES) sorts each entry from vendorProject and
@@ -39,7 +40,7 @@ import unicodedata
 from contextlib import redirect_stderr
 from datetime import date, datetime, timedelta, timezone
 
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 MAX_TEXT = 120
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,19}")
 HOST_OK = re.compile(r"^[A-Za-z0-9_-]{1,63}(\.[A-Za-z0-9_-]{1,63})*$")
@@ -132,6 +133,18 @@ DATE_LINE_NOT_KEV = "Not on CISA KEV, so no CISA due date. Fix by {fix_by} ({tie
 # Wording rule (K0 section 3.6). Feed text (vendor, product, names) is data and is not checked.
 BANNED = re.compile(r"\b(no exposure|not exposed|all[- ]clear|clean|nothing found|not affected|unaffected|"
                     r"no action needed|you are safe)\b", re.IGNORECASE)
+
+
+LEFT_OUT_LINE = ("Left out of this queue: {findings} open findings ({cves} CVEs on {hosts} hosts) that are not on CISA's KEV "
+                 "list and not rated critical by CrowdStrike (ExPRT). {unrated} of them have no ExPRT rating. They are "
+                 "still open and stay in your normal patch cycle.")
+LEFT_OUT_NONE = ("Left out of this queue: 0 open findings. Every open finding in this pull is on CISA's KEV list or rated "
+                 "critical by CrowdStrike (ExPRT).")
+# Used in place of LEFT_OUT_NONE when some open records could not be compared at all.
+LEFT_OUT_NONE_COMPARED = "Left out of this queue: 0 of the open findings that could be compared."
+NOT_COMPARED = (" Open records with no usable CVE ID: {n}. They were not compared with the KEV list or ExPRT, so they are "
+                "not in this queue and not in this count. Check them in Falcon.")
+NO_HOST_ID = " Findings with no host ID: {n}. The host count leaves them out."
 
 
 def die(msg):
@@ -320,27 +333,35 @@ def build(vulns, kev_raw, suppressed, today, sla, expect_total=None, suppressed_
         if re.fullmatch(r"CVE-\d{4}-\d{4,19}", cve):
             kev[cve] = entry
 
-    gaps = {"records_without_cve": 0, "records_without_hostname": 0,
+    gaps = {"records_without_cve": 0, "records_unreadable": 0, "records_without_hostname": 0,
             "exposure_unknown": 0, "criticality_unassigned": 0, "kev_date_unknown": 0,
             "first_seen_unknown": 0, "records_missing": 0, "suppressed_records_missing": 0,
             "cisa_due_date_unknown": 0, "kev_entries_date_unknown": 0}
     items, mismatches, seen = [], [], set()
     open_hosts, supp_hosts = {}, {}
+    left = {"findings": 0, "cves": set(), "hosts": set(), "unrated": 0, "no_host_id": 0, "not_compared": 0}
     for rec in vulns:
         if not isinstance(rec, dict):
+            gaps["records_unreadable"] += 1
+            left["not_compared"] += 1
             continue
+        out_of_scope = (str(rec.get("status", "")).lower() == "closed"
+                        or get(rec, "suppression_info", "is_suppressed") is True)
         cve = str(get(rec, "cve", "id") or "").upper().strip()
         if not CVE_RE.fullmatch(cve):
             gaps["records_without_cve"] += 1
+            if not out_of_scope:
+                left["not_compared"] += 1
             continue
-        if str(rec.get("status", "")).lower() == "closed":
+        if out_of_scope:
             continue
-        if get(rec, "suppression_info", "is_suppressed") is True:
-            continue
-        key = (rec.get("id"), cve)
-        if key in seen:
-            continue
-        seen.add(key)
+        # Only a real finding ID can prove a repeat. Without one, keep the record.
+        rec_id = rec.get("id")
+        if isinstance(rec_id, str) and rec_id.strip():
+            key = (rec_id, cve)
+            if key in seen:
+                continue
+            seen.add(key)
         open_hosts.setdefault(cve, set()).add(str(rec.get("aid") or rec.get("id")))
 
         k = kev.get(cve)
@@ -352,6 +373,16 @@ def build(vulns, kev_raw, suppressed, today, sla, expect_total=None, suppressed_
             mismatches.append({"cve": cve, "issue": "Feed lists KEV, Spotlight flag is false. Trust the feed. Check again tomorrow."})
         on_kev = bool(k) or spot_flag is True
         if not on_kev and exprt != "CRITICAL":
+            # Out of the queue, never out of the report: count it.
+            left["findings"] += 1
+            left["cves"].add(cve)
+            aid = rec.get("aid")
+            if isinstance(aid, str) and aid.strip():
+                left["hosts"].add(aid.strip())
+            else:
+                left["no_host_id"] += 1
+            if exprt not in ("HIGH", "MEDIUM", "LOW"):
+                left["unrated"] += 1  # no rating is a gap, not a low rating
             continue
 
         exposure = str(get(rec, "host_info", "internet_exposure") or "Unknown")
@@ -557,6 +588,19 @@ def build(vulns, kev_raw, suppressed, today, sla, expect_total=None, suppressed_
         cov.update(catalog_counts=catalog, window_counts=window_counts, lines=head + block, **lists)
         own = head + own
 
+    left_line = None
+    if status == "ok":
+        if left["findings"]:
+            left_line = LEFT_OUT_LINE.format(findings=left["findings"], cves=len(left["cves"]),
+                                             hosts=len(left["hosts"]), unrated=left["unrated"])
+        else:
+            left_line = LEFT_OUT_NONE_COMPARED if left["not_compared"] else LEFT_OUT_NONE
+        if left["no_host_id"]:
+            left_line += NO_HOST_ID.format(n=left["no_host_id"])
+        if left["not_compared"]:
+            left_line += NOT_COMPARED.format(n=left["not_compared"])
+        own = own + [left_line]
+
     lint(own + cov["lines"][:1 if status != "ok" else 0]
          + [i["date_line"] for i in items] + [r for i in items for r in i["reasons"]]
          + [m["issue"] for m in mismatches])
@@ -577,6 +621,15 @@ def build(vulns, kev_raw, suppressed, today, sla, expect_total=None, suppressed_
             "overdue": sum(1 for i in items if i["overdue"]),
             "text_flagged": sum(1 for i in items if i["text_flagged"]),
             "suppressed_kev": len(supp),
+            "left_out": {
+                "findings": left["findings"],
+                "distinct_cves": len(left["cves"]),
+                "distinct_hosts": len(left["hosts"]),
+                "without_exprt_rating": left["unrated"],
+                "without_host_id": left["no_host_id"],
+                "not_compared": left["not_compared"],
+                "line": left_line,
+            },
         },
         "gaps": gaps,
         "items": items,
@@ -633,7 +686,65 @@ def selftest():
     out = build(spot, kev, supp, today, (7, 14, 30), len(spot), len(supp))
     by = {i["vuln_id"]: i for i in out["items"]}
     partial = build(spot, kev, supp, today, (7, 14, 30), len(spot) + 3, len(supp))
+
+    def low(n, cve, aid, rating=None, **more):
+        rec = {"id": "x%d" % n, "aid": aid, "status": "open", "cve": {"id": cve}}
+        if rating:
+            rec["cve"]["exprt_rating"] = rating
+        rec.update(more)
+        return rec
+
+    # Neither on KEV nor rated critical: 5 findings, 4 CVEs, 3 hosts, 2 with no rating.
+    rest = [low(1, "CVE-0000-20001", "b1", "HIGH"), low(2, "CVE-0000-20001", "b2", "HIGH"),
+            low(3, "CVE-0000-20002", "b1", "low"), low(4, "CVE-0000-20003", "b1"),
+            low(5, "CVE-0000-20004", "b3", "UNKNOWN")]
+    # None of these is an open finding left out: a repeat of x1, one closed, one suppressed, one with no CVE id.
+    noise = [dict(rest[0]), low(6, "CVE-0000-20005", "b4", "LOW", status="closed"),
+             low(7, "CVE-0000-20006", "b5", "LOW", suppression_info={"is_suppressed": True}),
+             low(8, "not a CVE", "b6", "LOW")]
+    mixed = spot + rest + noise
+    more = build(mixed, kev, supp, today, (7, 14, 30), len(mixed), len(supp))
+    lo, none_left = more["summary"]["left_out"], out["summary"]["left_out"]
+    short = build(mixed, kev, supp, today, (7, 14, 30), len(mixed) + 1, len(supp))["summary"]["left_out"]
+
+    def left_of(records):
+        return build(records, kev, [], today, (7, 14, 30), len(records), 0)
+
+    zero = left_of([spot[0]])["summary"]["left_out"]
+    vendor_id = left_of([low(9, "CS-1234", "b7", "CRITICAL")])["summary"]["left_out"]
+    empty_cve = left_of([{"id": "y1", "aid": "b8", "status": "open", "cve": {}}])["summary"]["left_out"]
+    null_rec = left_of([spot[0], None])
+    closed_no_cve = left_of([spot[0], low(10, "CS-1", "b9", status="closed")])["summary"]["left_out"]
+    no_aid = left_of([low(n, "CVE-0000-20001", None, "LOW") for n in (11, 12, 13)])["summary"]["left_out"]
+    no_id = left_of([dict(low(14, "CVE-0000-20001", a, "LOW"), id=i) for a, i in
+                     (("c1", None), ("c2", None), ("c3", ["x"]), ("c4", {"x": 1}))])["summary"]["left_out"]
+    kev_no_id = left_of([dict(spot[0], id=None, aid=a) for a in ("c1", "c2")])["summary"]
     checks = [
+        ("left out: every finding compared, so the zero line says so", zero["line"] == LEFT_OUT_NONE),
+        ("left out: a record with no CVE ID is never called compared", all(
+            o["findings"] == 0 and o["not_compared"] == 1 and "Every open finding" not in o["line"]
+            and "no usable CVE ID: 1." in o["line"] for o in (vendor_id, empty_cve))),
+        ("left out: an unreadable record is counted", null_rec["gaps"]["records_unreadable"] == 1
+         and "no usable CVE ID: 1." in null_rec["summary"]["left_out"]["line"]),
+        ("left out: a closed record with no CVE ID is not open", closed_no_cve["line"] == LEFT_OUT_NONE),
+        ("left out: findings with no host ID are not hosts", no_aid["distinct_hosts"] == 0
+         and no_aid["without_host_id"] == 3 and "no host ID: 3." in no_aid["line"]),
+        ("left out: no finding ID, no repeat", no_id["findings"] == 4 and no_id["distinct_hosts"] == 4),
+        ("no finding ID: both hosts stay in the queue", kev_no_id["items"] == 2),
+        ("left out: findings, CVEs, hosts and unrated are counted",
+         [lo[k] for k in ("findings", "distinct_cves", "distinct_hosts", "without_exprt_rating")] == [5, 4, 3, 2]),
+        ("left out: the queue itself does not change",
+         [i["vuln_id"] for i in more["items"]] == [i["vuln_id"] for i in out["items"]]),
+        ("left out: queue, left out and skipped add up to the records read",
+         more["summary"]["items"] + lo["findings"] + more["gaps"]["records_without_cve"] + 3
+         == more["spotlight_records_read"]),
+        ("left out: the line gives the four numbers", lo["line"].startswith(
+            "Left out of this queue: 5 open findings (4 CVEs on 3 hosts)") and " 2 of them have no ExPRT rating." in lo["line"]),
+        ("left out: a zero is printed too", none_left["findings"] == 0
+         and none_left["line"] == LEFT_OUT_NONE_COMPARED + NOT_COMPARED.format(n=1)),
+        ("left out: no line on a partial pull", short["line"] is None and short["findings"] == 5),
+        ("left out: the lines pass the wording rule", not BANNED.search(
+            " ".join((lo["line"], no_aid["line"], none_left["line"], LEFT_OUT_NONE)))),
         ("fix text flag reaches the item", by["v1"]["text_flagged"] and "fix" in by["v1"]["flagged_fields"]),
         ("links removed from fix text", all("http" not in t for t in by["v1"]["fix"])),
         ("links removed from name", "http" not in by["v3"]["name"] and by["v3"]["text_flagged"]),

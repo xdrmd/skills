@@ -6,7 +6,7 @@ description: |
 tools: [cortex-xpanse]
 mode: read-only
 tested: vendor-docs
-version: 0.1.3
+version: 0.1.4
 pack: new-exposure-owner-check
 ---
 

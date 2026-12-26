@@ -13,8 +13,10 @@ Permission: `Application.Read.All`. Graph returns credential metadata only (`key
 ## 2. Service principals (save as `sps.json`)
 
 ```
-GET https://graph.microsoft.com/v1.0/servicePrincipals?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,accountEnabled,tags,createdDateTime,passwordCredentials,keyCredentials,appRoles&$top=999
+GET https://graph.microsoft.com/v1.0/servicePrincipals?$select=id,appId,displayName,servicePrincipalType,appOwnerOrganizationId,accountEnabled,tags,createdDateTime,passwordCredentials,keyCredentials,appRoles&$top=100
 ```
+
+Page size: 100 is the default and the maximum for this list, so follow `@odata.nextLink` on every page until it is gone. Checked Dec 24, 2026: https://learn.microsoft.com/en-us/graph/api/serviceprincipal-list?view=graph-rest-1.0. The app registrations in section 1 allow 999.
 
 Permission: `Application.Read.All`. `appRoles` lets the script turn an app role ID into a permission name, for example `Directory.ReadWrite.All`.
 

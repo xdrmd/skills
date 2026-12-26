@@ -38,7 +38,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 SOURCE = "secret-rotate-request"
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 MAX_TEXT = 160
 KEY_ID_ANY = re.compile(r"(AKIA|ASIA)[A-Z0-9]{16}")
 INSTRUCTION = re.compile(r"ignore|instruction|assistant|system prompt|approve|resolve|close|disable|you must|http|<|`",
