@@ -9,7 +9,7 @@ tested: vendor-docs
 version: 0.1.0
 pack: leaked-secret-revoke
 program: leaked-secret-revoke
-gist: Shows the policies behind a leaked AWS access key, the services it used in 90 days and who called AWS with it. Read-only.
+gist: Shows the policies behind a leaked AWS access key, the services its user used in 90 days and who called AWS with it. Read-only.
 who: The responder with a live leaked AWS key who will not disable it blind.
 before: Disable the key and see what breaks, or wait and leave it live.
 after: One page per key with its policies, its callers and an urgency, ready for the owner's rotation plan.
