@@ -39,11 +39,17 @@ GET https://slack.com/api/conversations.history?channel={channel}&oldest={ts}&li
 - Follow `response_metadata.next_cursor` until `has_more` is false. Join the pages into one response. The script treats an unfinished read as "not-read", never as "no answer".
 - `replies.json`: `{"<channel>:<ts>": <conversations.replies response>, ...}`. `history.json` (optional, for users who answer outside the thread): `{"<channel>": <conversations.history response>, ...}`.
 
-## 4. The approval line
+## 4. The approval line and the denial line
 
-When the SOC lead on duty approves the batch, append to `action-log.json`:
+When the SOC lead on duty gives a clear yes to the batch, append to `action-log.json`:
 
 `{"event": "approval", "batch_sha256": "<batch_sha256>", "approver": "<their name>", "approved_at": "<now, ISO 8601 UTC>"}`
+
+When the SOC lead says "no", or takes a yes back, append at once:
+
+`{"event": "denial", "batch_sha256": "<batch_sha256>", "denied_by": "<their name>", "denied_at": "<now, ISO 8601 UTC>"}`
+
+Write exactly these keys, each as text. Never add a key such as `decision` or `note`. The log holds only approval, denial and sent lines: the script stops on any other line, and on a key that is unknown, missing or written twice. A denial stops everything not sent yet from that batch, also if a yes comes before or after it. Copy the `batch_sha256` exactly: a denial that names another batch and is newer than this one also stops it.
 
 The approval covers that exact `batch_sha256`. Any change to the batch makes a new hash and needs a new approval.
 

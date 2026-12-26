@@ -24,6 +24,15 @@ Read this file at steps 4, 5 and 7. Make only the calls that `rotate_plan.py cal
 
 After the sends, write `state.json` yourself from the call results: `{"<item_id>": {"issue_key": "SEC-12", "owner": "<owner key>", "slack_user": "<Slack user ID>", "sent_at": "<time>"}}`. The next `plan` run reads it so it never opens a second issue for the same secret. Keep it in the work folder with the batch and the approval record. It holds no secret.
 
+## The approval record (`approval.json`)
+
+One file for each batch, written by the agent after the answer.
+
+- A clear yes, exactly these three keys: `{"approver": "<name on the list>", "approved_at": "<now, ISO 8601 UTC>", "batch_sha256": "<batch_sha256>"}`.
+- A "no", or a yes that is taken back, exactly these three keys, in place of any earlier yes: `{"denied_by": "<name>", "denied_at": "<now, ISO 8601 UTC>", "batch_sha256": "<batch_sha256>"}`.
+
+The script stops on a "no", and on any record with a key that is unknown, missing or written twice. Never add a key such as `decision` or `note`. After a "no", never write a yes for the same batch: build a new one and ask again.
+
 ## The approvers in `rotate-config.json`
 
 ```json

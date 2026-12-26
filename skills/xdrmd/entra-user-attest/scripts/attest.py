@@ -55,9 +55,17 @@ def die(msg):
     sys.exit(SKILL + ": " + msg)
 
 
-def load(path):
+def once(pairs):
+    """For the approval record and the log: a key written twice could hide a "no" behind a yes, so it stops."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        die("a key is written twice in one record of the approval file or the log. Nothing changes.")
+    return out
+
+
+def load(path, hook=None):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=hook)
 
 
 def clean(value, limit=MAX_TEXT):
@@ -245,8 +253,33 @@ def approval_problem(who, approved_at, made_at, cfg, about, now=None):
 
 
 def batch_hash(batch):
-    return sha([batch.get("generated_at")] + [{k: m[k] for k in ("item_id", "user_id", "slack_user", "text", "calls")}
-                                             for m in batch.get("messages", [])])
+    """Everything the approver saw. Only the hash itself and the fields that calls fills in are left out."""
+    return sha({k: v for k, v in batch.items() if k not in ("batch_sha256", "released_calls", "approval", "status")})
+
+
+ENTRY_KEYS = {"approval": {"event", "batch_sha256", "approver", "approved_at"},
+              "denial": {"event", "batch_sha256", "denied_by", "denied_at"}}
+
+
+def log_problems(log):
+    """Say what in the log is not one of the three known entries. Such an entry can be a "no", so it releases nothing."""
+    if not isinstance(log, list):
+        return ["the log is not a list of entries"]
+    out = []
+    for n, e in enumerate(log, 1):
+        kind = e.get("event") if isinstance(e, dict) else None
+        if not isinstance(kind, str) or kind not in ("approval", "denial", "sent"):
+            out.append("entry " + str(n) + " is not an approval, a denial or a sent entry")
+        elif kind != "sent" and (set(e) != ENTRY_KEYS[kind] or not all(isinstance(v, str) for v in e.values())
+                                 or not re.fullmatch(r"[0-9a-f]{64}", e["batch_sha256"])):
+            out.append("entry " + str(n) + ": " + kind + " must hold exactly " + ", ".join(sorted(ENTRY_KEYS[kind])) +
+                       ", each as text")
+    return out
+
+
+def denials(batch, log):
+    return [e for e in log if isinstance(e, dict) and e.get("event") == "denial"
+            and e.get("batch_sha256") == batch.get("batch_sha256")]
 
 
 def approvals(batch, log, cfg, now=None):
@@ -254,7 +287,8 @@ def approvals(batch, log, cfg, now=None):
     ok, why = [], []
     about = [m.get(k) for m in batch.get("messages", []) for k in ("user_id", "upn", "email", "slack_user")]
     for e in log:
-        if isinstance(e, dict) and e.get("event") == "approval" and e.get("batch_sha256") == batch.get("batch_sha256"):
+        if isinstance(e, dict) and e.get("event") == "approval" and e.get("batch_sha256") == batch.get("batch_sha256") \
+                and not log_problems([e]):
             bad = approval_problem(e.get("approver"), ts(e.get("approved_at")), ts(batch.get("generated_at")), cfg, about, now)
             if bad:
                 why.append(bad)
@@ -336,13 +370,24 @@ def check_batch(batch):
     if not isinstance(batch, dict) or batch.get("schema") != BATCH_SCHEMA or batch.get("stage") != "batch":
         die("the batch file is not a built batch (" + BATCH_SCHEMA + ").")
     if batch.get("batch_sha256") != batch_hash(batch):
-        die("batch.json does not match its batch_sha256. Use the batch that the approver saw.")
+        die("batch.json does not match its batch_sha256. Use the batch that the approver saw. If an older version of this "
+            "skill built it, build again and ask again. To read answers to messages already sent, use that older version.")
 
 
 def calls(batch, log, cfg, now):
     """The batch that the approver saw, with released_calls filled in only after a valid approval."""
     check_batch(batch)
-    ok, why = approvals(batch, log or [], cfg, now)
+    bad = log_problems(log)
+    if bad:
+        die("the log cannot be read safely: " + "; ".join(bad[:5]) + ". It can hold a \"no\". Nothing is sent.")
+    made = ts(batch.get("generated_at"))
+    if any(e["event"] == "denial" and e["batch_sha256"] != batch["batch_sha256"] and
+           (not made or not ts(e["denied_at"]) or ts(e["denied_at"]) >= made) for e in log):
+        die("the log records a \"no\" that is newer than this batch and names another one. It can be a wrong copy of the "
+            "batch_sha256. Nothing is sent. Build a new batch and ask again.")
+    if denials(batch, log):
+        die("the log records a \"no\" for this batch. Nothing more is sent from it. To act later, build a new batch and ask again.")
+    ok, why = approvals(batch, log, cfg, now)
     if not batch["messages"]:
         return dict(batch, released_calls=[], status="nothing to send")
     if not ok:
@@ -433,19 +478,23 @@ def match_facts(context, facts):
 def collect(batch, log, replies, history, cfg, now):
     check_batch(batch)
     bsha = batch["batch_sha256"]
-    log = [e for e in (log or []) if isinstance(e, dict)]
+    unread = log_problems(log)
+    log = [e for e in log if isinstance(e, dict)] if isinstance(log, list) else []
     ok, why = approvals(batch, log, cfg)
+    denied = denials(batch, log)
 
     def approval_for(sent):
         """The last valid approval before this send: a new one may follow one that lapsed."""
         before = [a for a in ok if sent and ts(a["approved_at"]) <= sent]
         return before[-1] if before else None
     by_item = {m["item_id"]: m for m in batch.get("messages", [])}
-    alarms, seen, items, sends = [], list(batch.get("attacker_text_seen", [])), [], {}
+    alarms, seen, items, sends = ["log: " + x for x in unread], list(batch.get("attacker_text_seen", [])), [], {}
     for e in log:
         if e.get("event") != "sent":
             continue
         iid = e.get("item_id")
+        if any(not ts(e.get("sent_at")) or not ts(d.get("denied_at")) or ts(e["sent_at"]) >= ts(d["denied_at"]) for d in denied):
+            alarms.append("send after a \"no\" for this batch, or with no readable time to compare: " + clean(iid))
         if iid not in by_item:
             alarms.append("send for an item that is not in the batch: " + clean(iid))
         elif e.get("batch_sha256") != bsha or not approval_for(ts(e.get("sent_at"))):
@@ -559,6 +608,7 @@ def collect(batch, log, replies, history, cfg, now):
     return {"schema": OUT_SCHEMA, "run_id": sha([bsha, iso(now)])[:16], "generated_at": iso(now),
             "source_skill": SKILL, "triage_run_id": batch.get("triage_run_id"), "batch_sha256": bsha,
             "approval": {"approver": clean(ok[0]["approver"]), "approved_at": ok[0]["approved_at"]} if ok else None,
+            "denied": [{"denied_by": clean(d.get("denied_by")), "denied_at": clean(d.get("denied_at"))} for d in denied],
             "incomplete": incomplete, "counts": counts, "alarms": alarms, "attacker_text_seen": seen,
             "second_factor_check": SECOND_FACTOR,
             "escalated_to_identity_lead": [i["subject"] for i in items if i["escalate"]], "items": items}
@@ -671,6 +721,53 @@ def selftest():
     held("60 minutes old", when=at + timedelta(minutes=60))
     held("future", approved_at="2026-12-21T09:13:00Z")
     n += 1
+    # 5c. Only an exact approval counts. An unknown, missing or mistyped key, an unknown entry or a "no" stops the script.
+    def refused(entries, why=""):
+        try:
+            calls(b, entries, cfg, at)
+        except SystemExit as err:
+            return why in str(err)
+        return False
+    yes = good[0]
+    no = {"event": "denial", "batch_sha256": b["batch_sha256"], "denied_by": "engineer-01", "denied_at": "2026-12-21T09:11:00Z"}
+    for extra in ({"decision": "denied"}, {"approved": False}, {"approved": True}, {"note": "yes"}, {"denied_by": "x"}, {"": ""}):
+        assert refused([dict(yes, **extra)], "exactly"), extra
+        assert refused([dict(yes, **extra), yes]) and refused([yes, dict(yes, **extra)]), extra
+    for k in ("batch_sha256", "approver", "approved_at"):
+        assert refused([{x: v for x, v in yes.items() if x != k}]), k
+        assert all(refused([dict(yes, **{k: w})]) for w in (None, True, 1, [yes[k]])), k
+        assert k == "approved_at" or refused([yes, {x: v for x, v in no.items() if x != k.replace("approver", "denied_by")}]), k
+    for w in ({"event": "denied"}, {"event": "Denial"}, {"event": ["denial"]}, {"Event": "denial"}, {}, "no", None, ["no"]):
+        assert refused([yes, w], "is not an approval") and refused([w, yes]), w
+    assert all(refused(w) for w in ({"entries": good}, None, "yes", {}))
+    # 5d. A "no" for this batch stops everything not sent yet, whatever the order or the times. An older batch's "no" does not.
+    old_no = dict(no, denied_at="2020-01-01T00:00:00Z")
+    sent1 = {"event": "sent", "item_id": b["messages"][0]["item_id"], "batch_sha256": b["batch_sha256"], "sent_at": "2026-12-21T09:10:30Z"}
+    for entries in ([no], [yes, no], [no, yes], [yes, sent1, no], [yes, no, dict(yes, approved_at="2026-12-21T09:11:30Z")], [old_no, yes],
+                    [yes, dict(no, denied_at="?")]):
+        assert refused(entries, 'records a "no"'), entries
+    other = dict(no, batch_sha256="0" * 64)
+    assert calls(b, [dict(other, denied_at="2026-12-21T08:59:00Z"), yes], cfg, at)["released_calls"] == b2["released_calls"]
+    assert refused([yes, other], "names another one") and refused([yes, dict(other, denied_at="?")], "names another one")
+    for text in ('{"event": "denial", "event": "approval"}', '[{"approver": "a", "approver": "b"}]'):
+        try:
+            json.loads(text, object_pairs_hook=once)
+            raise AssertionError("a key written twice was read")
+        except SystemExit:
+            pass
+    n += 2
+    # 5e. The hash covers every field that the approver saw.
+    for k in b["messages"][0]:
+        t2 = json.loads(json.dumps(b))
+        t2["messages"][0][k] = "changed"
+        try:
+            check_batch(t2)
+            raise AssertionError("a changed " + k + " was read")
+        except SystemExit:
+            pass
+    for k in [x for x in b if x not in ("batch_sha256", "released_calls", "status", "schema", "stage")]:
+        assert batch_hash(dict(b, **{k: "changed"})) != b["batch_sha256"], k
+    n += 1
     # 6. Without lookups, build asks for lookups and holds no message.
     b0 = build(t, cfg, {"user-07@example.invalid": "user-07@example.org"}, None, None)
     assert b0["messages"] == [] and "user-07@example.org" in b0["lookups_needed"], b0["lookups_needed"]
@@ -718,6 +815,18 @@ def selftest():
     assert {c["item_id"] for c in calls(b, failed, cfg, ts("2026-12-21T10:20:30Z"))["released_calls"]} == {first, last}
     assert first != last and collect(b2, resent, replies, None, cfg, late)["alarms"] == []
     assert any("60 minutes after" in x for x in collect(b2, resent[:-1], replies, None, cfg, late)["alarms"])
+    n += 1
+    # 6c. collect: a send before a "no" is fine and its answer is read. A send after it, or an entry it cannot read, is an alarm.
+    late_no = dict(no, denied_at="2026-12-21T09:16:00Z")
+    o3 = collect(b2, log + [late_no], replies, None, cfg, late)
+    assert o3["alarms"] == [] and o3["counts"] == out["counts"] and o3["denied"][0]["denied_by"] == "engineer-01", o3["alarms"]
+    o4 = collect(b2, log + [no], replies, None, cfg, late)
+    assert len(o4["alarms"]) == len(b2["messages"]) and all('after a "no"' in x for x in o4["alarms"]), o4["alarms"]
+    assert o4["counts"] == out["counts"] and out["denied"] == []
+    assert len(collect(b2, log + [dict(no, denied_at="?")], replies, None, cfg, late)["alarms"]) == len(b2["messages"])
+    assert any("log: entry" in x for x in collect(b2, log + [{"event": "denied"}], replies, None, cfg, late)["alarms"])
+    o5 = collect(b2, [dict(good[0], decision="denied")] + log[1:], replies, None, cfg, late)
+    assert o5["approval"] is None and any("must hold exactly" in x for x in o5["alarms"]) and set(o5["counts"]) & {"yes", "no"} == set()
     n += 1
     # 7. "no" escalates.
     assert got["user-05@example.invalid"]["answer"] == "no" and got["user-05@example.invalid"]["escalate"]
@@ -807,14 +916,14 @@ def main():
     elif a.mode == "calls":
         if not (a.batch and a.log):
             die("calls needs --batch, --log and --config.")
-        out = calls(load(a.batch), load(a.log), cfg, datetime.now(timezone.utc))   # never --now here
+        out = calls(load(a.batch), load(a.log, once), cfg, datetime.now(timezone.utc))   # never --now here
     else:
         if not (a.batch and a.log and a.replies):
             die("collect needs --batch, --log and --replies.")
         now = ts(a.now) if a.now else datetime.now(timezone.utc)
         if not now:
             die("--now is not an ISO 8601 time.")
-        out = collect(load(a.batch), load(a.log), load(a.replies), load(a.history) if a.history else None, cfg, now)
+        out = collect(load(a.batch), load(a.log, once), load(a.replies), load(a.history) if a.history else None, cfg, now)
     json.dump(out, sys.stdout, indent=2)
     sys.stdout.write("\n")
 

@@ -6,7 +6,7 @@ description: |
 tools: [entra-id, slack]
 mode: takes-action
 tested: vendor-docs
-version: 0.1.3
+version: 0.1.4
 pack: entra-risky-user-response
 program: identity-threat-response
 gist: Suspicious sign-in in Entra ID? After you approve, your AI agent asks each allowed user in Slack. Likely attacks go to your identity lead.
@@ -60,12 +60,12 @@ Copy this checklist and tick each item.
 
 1. Run `python3 -I -B scripts/attest.py build --triage triage.json --config attest-config.json [--upn-map upn-map.json] > lookups-needed.json`. It routes every user: ask, identity lead, skipped. It lists the emails to look up. Run `python3 -I -B scripts/attest.py --selftest` once after any edit to the script.
 2. Look up each email in `lookups_needed` with `users.lookupByEmail` and save `lookups.json` ([references/slack-calls.md](references/slack-calls.md), section 1). If the script stops on a token or scope error, fix the read. Do not ask for a wider scope.
-3. Run `build` again with `--lookups lookups.json > batch.json`. Show the SOC lead on duty the whole batch: every message text, the users sent to the identity lead and why, the skipped and unreachable users, and `attacker_text_seen`. Ask once: "Send these N messages?" Wait. No answer means nothing changes. Nothing is sent until the SOC lead on duty approves this `batch_sha256`. When they approve, append the approval line with their name and the time ([references/slack-calls.md](references/slack-calls.md), section 4). If anything in the batch changes, build again and ask again.
-4. Run `python3 -I -B scripts/attest.py calls --batch batch.json --log action-log.json --config attest-config.json`. Do not build again: a new build is a new batch and needs a new approval. Make only the calls in `released_calls`, in order, and log each send. If `released_calls` is empty, stop: the batch is not approved, and `status` says why.
+3. Run `build` again with `--lookups lookups.json > batch.json`. Show the SOC lead on duty the whole batch: every message text, the users sent to the identity lead and why, the skipped and unreachable users, and `attacker_text_seen`. Ask once: "Send these N messages?" Wait. No answer means nothing changes. Nothing is sent until the SOC lead on duty approves this `batch_sha256`. Only after a clear yes, append the approval line with their name and the time ([references/slack-calls.md](references/slack-calls.md), section 4), and no other key. **On a "no", or a yes that is taken back:** make no further call from this batch, even one that `calls` already printed. Append the denial line (same section), and report what went out before it and what did not. To act later, build a new batch and ask again. If anything in the batch changes, build again and ask again.
+4. Run `python3 -I -B scripts/attest.py calls --batch batch.json --log action-log.json --config attest-config.json`. Do not build again: a new build is a new batch and needs a new approval. Make only the calls in `released_calls`, in order, and log each send. If `released_calls` is empty, stop: the batch is not approved, and `status` says why. The script also stops on a denial line for this batch and on any log entry it does not know.
 5. Tell the SOC lead the deadline: the answer window in working hours from each send. Tell the identity lead now about every user in `to_identity_lead`. Do not wait for the window for them.
 6. After the window, or when the SOC lead asks, read each thread with `conversations.replies` and save `replies.json`. Optionally save `history.json` for answers outside the thread. Follow every page ([references/slack-calls.md](references/slack-calls.md), section 3).
 7. Run `python3 -I -B scripts/attest.py collect --batch batch.json --log action-log.json --replies replies.json --config attest-config.json [--history history.json] > out/entra-user-attest-<date>.json`. Then check:
-   - `alarms` must be empty. An alarm means a send the log cannot tie to the approval. Stop and tell the identity lead.
+   - `alarms` must be empty. An alarm means a send that the log cannot tie to the approval, a send after a "no", or a log entry that the script cannot read. Stop and tell the identity lead.
    - `incomplete: true` means a read failed. Fix the read and run `collect` again. A failed read is never silence.
    - Read [references/answer-rubric.md](references/answer-rubric.md). Write `out/entra-user-attest-<date>.md`: counts per answer, then the escalated users first, then each "yes" with its match flags, then "Attacker text seen".
 8. Pass `out/entra-user-attest-<date>.json` to the identity lead, who approves each revoke in `escalated_to_identity_lead`, one user at a time. Your lead revokes the user's sessions in Microsoft Entra ID.
