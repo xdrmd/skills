@@ -16,6 +16,8 @@ Each skill has a page on [xdr.md](https://xdr.md) that shows what it reads, what
 | [aws-securityhub-exposure-rank](skills/xdrmd/aws-securityhub-exposure-rank/SKILL.md) | AWS Security Hub CSPM, CISA KEV | Read-only |
 | [exposure-fix-route](skills/xdrmd/exposure-fix-route/SKILL.md) | Jira, Slack, Microsoft Teams, Spotlight, Xpanse, AWS Security Hub CSPM | Takes action: one Jira issue and one channel post per owner team, after approval |
 | [purview-dlp-alert-flow-check](skills/xdrmd/purview-dlp-alert-flow-check/SKILL.md) | Microsoft Purview DLP, Microsoft Defender XDR | Read-only |
+| [purview-dlp-triage](skills/xdrmd/purview-dlp-triage/SKILL.md) | Microsoft Purview DLP, Microsoft Defender XDR, Microsoft Entra ID | Read-only |
+| [dlp-user-attest](skills/xdrmd/dlp-user-attest/SKILL.md) | Slack | Takes action: one Slack message per person, and one to the manager if needed, after approval |
 | [xpanse-new-service-review](skills/xdrmd/xpanse-new-service-review/SKILL.md) | Cortex Xpanse | Read-only |
 | [github-secret-alert-triage](skills/xdrmd/github-secret-alert-triage/SKILL.md) | GitHub secret scanning | Read-only |
 | [aws-key-blast-radius](skills/xdrmd/aws-key-blast-radius/SKILL.md) | AWS IAM, AWS CloudTrail | Read-only |
