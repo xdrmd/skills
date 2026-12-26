@@ -6,7 +6,7 @@ description: |
 tools: [purview-dlp, defender-xdr, entra-id]
 mode: read-only
 tested: vendor-docs
-version: 0.3.2
+version: 0.3.3
 pack: dlp-alert-to-resolution
 program: dlp-alert-to-resolution
 gist: Every open DLP alert with who sent what where, and which ones look real.
@@ -103,7 +103,7 @@ Hand-off: out/purview-dlp-triage-2026-12-24.json
 - Before: the analyst opens each alert, looks up the user in the directory, guesses the business reason and decides alone. Expected 5 to 10 minutes per alert.
 - After: one read run and a review of one summary. Expected 1 to 2 minutes per alert, with the reason written down for audit.
 - Why we recommend it: evidence: Microsoft's DLP alerts carry no policy or sensitive type in their Graph evidence, so the analyst must join sources by hand today. Our bet: most of a DLP queue is expected business use that a few team rules can sort, so the analyst's time goes to the few likely exposures. Wrong if 3 of 5 DLP owners say noise is not their top DLP pain.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 
