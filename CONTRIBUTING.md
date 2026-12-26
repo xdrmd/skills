@@ -9,7 +9,7 @@ Nothing is uploaded to xdr.md. Everything goes through this repository, from you
 
 ## Ask your agent
 
-Paste this into Claude Code, Cursor, Codex or any other agent that can use GitHub:
+Paste this into Claude Code, Grok Build, Codex or any other agent that can use GitHub:
 
 ```text
 Help me write a security skill for xdr.md and propose it to the public xdrmd/skills repo on GitHub.
