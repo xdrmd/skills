@@ -32,6 +32,7 @@ from datetime import date, datetime, timedelta, timezone
 SKILL = "exposure-fix-route"
 BATCH_SCHEMA = "xdrmd." + SKILL + ".batch/1"
 STATE_SCHEMA = "xdrmd." + SKILL + "/1"
+RECHECK_LOG_SCHEMA = "xdrmd." + SKILL + ".recheck-log/1"
 AWS_SCHEMA = "xdrmd.aws-securityhub-exposure-rank/"
 XPANSE_SCHEMA = "exposure-review/1"
 MAX_TEXT = 160
@@ -116,10 +117,18 @@ def day(value):
         return None
 
 
-def load(path):
+def once(pairs):
+    """For the approval record and the log: a key written twice could hide a "no" behind a yes, so it stops."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        die("a key is written twice in one record of the approval file or the log. Nothing changes.")
+    return out
+
+
+def load(path, hook=None):
     with open(path, "rb") as f:
         raw = f.read()
-    return json.loads(raw.decode("utf-8")), raw
+    return json.loads(raw.decode("utf-8"), object_pairs_hook=hook), raw
 
 
 # ---------- reading the three hand-offs (fail closed) ----------
@@ -351,10 +360,43 @@ def build(docs, omap, cfg, existing, now):
 # ---------- approval, calls, record ----------
 
 def entries_of(log):
-    e = log.get("entries") if isinstance(log, dict) else log
+    e = log.get("entries") if isinstance(log, dict) and set(log) == {"entries"} else log
     if not isinstance(e, list):
-        die("action-log.json: no entries list.")
-    return [x for x in e if isinstance(x, dict)]
+        die("action-log.json must hold one entries list and nothing else.")
+    return e
+
+
+ENTRY_KEYS = {"approval": {"type", "batch_id", "batch_sha256", "approver", "time"},
+              "denial": {"type", "batch_id", "batch_sha256", "denied_by", "time"}}
+
+
+def log_problems(entries):
+    """Say what in the log is not one of the three known entries. Such an entry can be a "no", so it releases nothing."""
+    out = []
+    for n, e in enumerate(entries, 1):
+        kind = e.get("type") if isinstance(e, dict) else None
+        if not isinstance(kind, str) or kind not in ("approval", "denial", "action"):
+            out.append("entry " + str(n) + " is not an approval, a denial or an action entry")
+        elif kind != "action" and (set(e) != ENTRY_KEYS[kind] or not all(isinstance(v, str) for v in e.values())
+                                   or not re.fullmatch(r"[0-9a-f]{64}", e["batch_sha256"])):
+            out.append("entry " + str(n) + ": " + kind + " must hold exactly " + ", ".join(sorted(ENTRY_KEYS[kind])) +
+                       ", each as text")
+    return out
+
+
+def denials(doc, raw, entries):
+    """Return (every "no" for this batch, every newer "no" that names another one). The hash always ties a "no" to its
+    batch. A batch built again on the same day keeps its batch_id, so a match on the batch_id alone counts only when
+    the "no" is not older than the batch. A newer "no" that names another batch can be a wrong copy, so it stops too."""
+    digest, made, own, other = hashlib.sha256(raw).hexdigest(), ts(doc.get("generated_at")), [], []
+    for e in entries:
+        if isinstance(e, dict) and e.get("type") == "denial":
+            newer = not made or not ts(e.get("time")) or ts(e["time"]) >= made
+            if e.get("batch_sha256") == digest or newer and e.get("batch_id") == doc.get("batch_id"):
+                own.append(e)
+            elif newer:
+                other.append(e)
+    return own, other
 
 
 APPROVAL_MINUTES = 60   # our rule: the calls follow the yes at once. After an hour the facts may have moved: ask again
@@ -391,7 +433,7 @@ def approval(doc, raw, entries, cfg, now=None):
     digest, why = hashlib.sha256(raw).hexdigest(), set()
     teams = [t for a in doc.get("actions") or [] for t in [a.get("team")] + (a.get("teams") or [])]
     for e in entries:
-        if e.get("type") == "approval" and e.get("batch_id") == doc.get("batch_id") and e.get("batch_sha256") == digest:
+        if not log_problems([e]) and e["type"] == "approval" and e.get("batch_id") == doc.get("batch_id") and e.get("batch_sha256") == digest:
             bad = approval_problem(e.get("approver"), ts(e.get("time")), ts(doc.get("generated_at")), cfg, teams, now)
             if not bad:
                 return e, []
@@ -400,6 +442,15 @@ def approval(doc, raw, entries, cfg, now=None):
 
 
 def calls(doc, raw, entries, cfg, now):
+    bad = log_problems(entries)
+    if bad:
+        die("the log cannot be read safely: " + "; ".join(bad[:5]) + ". It can hold a \"no\". Nothing changes.")
+    own, other = denials(doc, raw, entries)
+    if own:
+        die("the log records a \"no\" for this batch. Nothing more is sent from it. To act later, build a new batch and ask again.")
+    if other:
+        die("the log records a \"no\" that is newer than this batch and names another one. It can be a wrong copy of the "
+            "batch_id and the hash. Nothing changes. Build a new batch and ask again.")
     ok, why = approval(doc, raw, entries, cfg, now)
     if not ok:
         return {"approved": False, "calls": [], "note": "No valid approval of this exact file" +
@@ -421,6 +472,23 @@ def record(doc, raw, entries, cfg, now):
     if doc.get("schema") != BATCH_SCHEMA:
         die("--batch is not a batch.json from exposure-fix-route build.")
     ok, _ = approval(doc, raw, entries, cfg)
+    (denied, other), alarms = denials(doc, raw, entries), ["log: " + x for x in log_problems(entries)]
+    entries = [e for e in entries if isinstance(e, dict)]
+    ours = {a["action_id"] for a in doc["actions"]}
+    for e in entries:   # an issue filed before the "no" stays on record; a call after it is an alarm
+        if e.get("type") == "action" and e.get("ok") is True and e.get("action_id") in ours and any(
+                not ts(e.get("time")) or not ts(d.get("time")) or ts(e["time"]) >= ts(d["time"]) for d in denied + other):
+            alarms.append("call after a \"no\", or with no readable time to compare: " +
+                          clean(e.get("action_id"), 40) + " " + clean(e.get("api"), 60))
+    said = [{"denied_by": clean(d.get("denied_by")), "time": clean(d.get("time"), 40)} for d in denied]
+    if doc.get("mode") == "recheck":   # the route state stays as it is: this only says what was sent
+        sent = {(e.get("action_id"), e.get("api")) for e in entries if e.get("type") == "action" and e.get("ok") is True
+                and isinstance(e.get("action_id"), str) and isinstance(e.get("api"), str)}
+        both = [(a, c, (a["action_id"], c["api"]) in sent) for a in doc["actions"] for c in a["calls"]]
+        return {"schema": RECHECK_LOG_SCHEMA, "run_id": doc["batch_id"], "generated_at": iso(now), "source_skill": SKILL,
+                "approved": bool(ok), "approver": clean((ok or {}).get("approver")) or None, "denied": said, "alarms": alarms,
+                "sent": [{"issue_key": a.get("issue_key"), "api": c["api"]} for a, c, was in both if was],
+                "not_sent": [{"issue_key": a.get("issue_key"), "api": c["api"]} for a, c, was in both if not was]}
     keys = {}
     for e in entries:
         if e.get("type") == "action" and e.get("ok") is True and e.get("api") == "jira:POST /rest/api/3/issue":
@@ -435,6 +503,7 @@ def record(doc, raw, entries, cfg, now):
             issues.append({"key": key, "team": a["team"], "services": xs})
     return {"schema": STATE_SCHEMA, "run_id": doc["batch_id"], "generated_at": iso(now), "source_skill": SKILL,
             "approved": bool(ok), "approver": clean((ok or {}).get("approver")) or None, "items": items,
+            "denied": said, "alarms": alarms,
             "unowned": doc.get("unowned", []),
             "exposure_ticket_log": {"schema": "exposure-ticket-log/1", "approved_at": (ok or {}).get("time"), "issues": issues}}
 
@@ -671,6 +740,85 @@ def selftest():
     def held(why, c=cfg, when=at, **kw):
         r = calls(b, raw, [dict(appr, **kw)], c, when)
         return not r["approved"] and r["calls"] == [] and why in r["note"]
+    def refused(entries, why="", doc=b, raw_=raw):
+        try:
+            calls(doc, raw_, entries_of(entries), cfg, at)
+        except SystemExit as err:
+            return why in str(err)
+        return False
+    no = {"type": "denial", "batch_id": b["batch_id"], "batch_sha256": appr["batch_sha256"], "denied_by": "vm-lead-01",
+          "time": "2026-12-21T09:11:00Z"}
+    first = {"type": "action", "ok": True, "action_id": b["actions"][0]["action_id"], "api": "jira:POST /rest/api/3/issue",
+             "time": "2026-12-21T09:10:30Z", "result": {"jira_key": "PAY-9"}}
+    more = ({"decision": "denied"}, {"approved": False}, {"approved": True}, {"note": "yes"}, {"denied_by": "x"}, {"": ""})
+    odd = ({"type": "denied"}, {"type": "Denial"}, {"type": ["denial"]}, {"Type": "denial"}, {}, "no", None, ["no"])
+    checks += [
+        ("an approval with an unknown key stops, alone or next to a good one", all(refused([dict(appr, **x)], "exactly") and
+         refused([dict(appr, **x), appr]) and refused([appr, dict(appr, **x)]) for x in more)),
+        ("an approval or a denial with a missing key, or a value that is not text, stops", all(
+         refused([{k: v for k, v in e.items() if k != gone}, appr]) and all(refused([dict(e, **{gone: w}), appr]) for w in (None, True, 1, ["x"]))
+         for e in (appr, no) for gone in e)),
+        ("a log entry of an unknown kind stops", all(refused([appr, x], "is not an approval") and refused([x, appr]) for x in odd)),
+        ("a log with anything beside the entries list stops", all(refused(x) for x in (
+         {"entries": [appr], "decision": "denied"}, {"entries": {}}, {}, None, "yes"))),
+        ("a no for this batch stops everything not sent, whatever the order or the times", all(refused(x, 'records a "no" for this batch') for x in (
+         [no], [appr, no], [no, appr], [appr, first, no], [appr, no, dict(appr, time="2026-12-21T09:11:30Z")],
+         [dict(no, time="2020-01-01T00:00:00Z"), appr], [appr, dict(no, time="?")], [appr, dict(no, batch_sha256="0" * 64)],
+         [appr, dict(no, batch_id="efr-other")]))),
+        ("an older no for another batch does not stop this one", calls(b, raw, [dict(
+            no, batch_id="efr-other", batch_sha256="0" * 64, time="2020-01-01T00:00:00Z"), appr], cfg, at)["calls"] == c["calls"]),
+        ("a newer no that names another batch stops", all(refused([appr, dict(no, batch_id="efr-other", batch_sha256="0" * 64, time=t_)],
+                                                                   "names another one") for t_ in (no["time"], b["generated_at"], "?"))),
+    ]
+    for label, text in (("a key written twice in the log stops", '{"entries": [{"type": "denial", "type": "approval"}]}'),
+                        ("a second entries list stops", '{"entries": ["no"], "entries": []}')):
+        try:
+            json.loads(text, object_pairs_hook=once)
+            checks.append((label, False))
+        except SystemExit:
+            checks.append((label, True))
+    kept, after = (record(b, raw, [appr, dict(first, time=t_), no], cfg, now) for t_ in ("2026-12-21T09:10:30Z", "2026-12-21T09:11:30Z"))
+    checks += [
+        ("an issue filed before the no stays on record, with no alarm", kept["alarms"] == [] and kept["approved"] and
+         kept["denied"][0]["denied_by"] == "vm-lead-01" and any(i["issue_key"] == "PAY-9" for i in kept["items"])),
+        ("a call after the no is an alarm, and its issue stays on record", len(after["alarms"]) == 1 and
+         any(i["issue_key"] == "PAY-9" for i in after["items"])),
+        ("record names a log entry it cannot read", any("entry 2" in x for x in record(b, raw, [appr, "no"], cfg, now)["alarms"]) and
+         not record(b, raw, [dict(appr, decision="denied")], cfg, now)["approved"]),
+    ]
+    # A "no", then a corrected batch on the same day: the batch_id stays, and only a new yes for the new file releases it.
+    for label, first_doc in (("batch", b), ("re-check batch", dict(b, mode="recheck", batch_id="efc-1", actions=[
+            {"action_id": "c-1", "type": "recheck", "issue_key": "PAY-9", "teams": ["team-pay"],
+             "calls": [{"api": "jira:POST /rest/api/3/issue/PAY-9/comment", "body": {}}, {"api": "jira:POST /x", "body": {}}]}]))):
+        second = dict(first_doc, generated_at="2026-12-21T09:11:15Z")
+        r1, r2 = (json.dumps(x, sort_keys=True).encode() for x in (first_doc, second))
+        h1, h2 = (hashlib.sha256(x).hexdigest() for x in (r1, r2))
+        old_no = dict(no, batch_id=first_doc["batch_id"], batch_sha256=h1)
+        old_yes = dict(appr, batch_id=first_doc["batch_id"], batch_sha256=h1)
+        new_yes = dict(old_yes, batch_sha256=h2, time="2026-12-21T09:11:40Z")
+        new_no = dict(old_no, batch_sha256=h2, time="2026-12-21T09:11:50Z")
+        again = calls(second, r2, [old_yes, old_no, new_yes], cfg, at)
+        checks += [
+            ("a " + label + " built again on the same day goes out after a new yes", again["approved"] and len(again["calls"]) ==
+             len(first_doc["actions"])),
+            ("a " + label + " built again needs its own yes", not calls(second, r2, [old_yes, old_no], cfg, at)["approved"]),
+            ("a no to the second " + label + " stops it", all(refused([old_no, new_yes, x], 'records a "no" for this batch', second, r2) for x in (
+                new_no, dict(new_no, batch_sha256="0" * 64), dict(new_no, batch_id="x")))),
+            ("the first " + label + " stays stopped", refused([old_yes, old_no, new_yes], 'records a "no" for this batch', first_doc, r1)),
+        ]
+        if "mode" in first_doc:
+            act = {"type": "action", "ok": True, "action_id": "c-1", "api": "jira:POST /x", "time": "2026-12-21T09:10:30Z"}
+            before = record(first_doc, r1, [old_yes, act, old_no], cfg, now)
+            late_ = record(first_doc, r1, [old_yes, old_no, dict(act, time="2026-12-21T09:11:30Z")], cfg, now)
+            stray = record(first_doc, r1, [old_yes, dict(old_no, batch_id="x", batch_sha256="0" * 64),
+                                           dict(act, time="2026-12-21T09:11:30Z")], cfg, now)
+            checks += [
+                ("record reads a re-check batch: what went out, what did not, and the no", before["alarms"] == [] and before["approved"] and
+                 [x["api"] for x in before["sent"]] == ["jira:POST /x"] and len(before["not_sent"]) == 1 and len(before["denied"]) == 1),
+                ("record: a re-check call after a no is an alarm, also when the no names another batch",
+                 len(late_["alarms"]) == 1 and len(stray["alarms"]) == 1 and stray["denied"] == []),
+                ("the record of a re-check is never read as a route state", before["schema"] != STATE_SCHEMA and "items" not in before),
+            ]
     checks += [
         ("no approvers list: nothing released", held("no approvers list", {"jira_issue_type": "Task"})),
         ("a name not on the list releases nothing", all(held("not on the approvers list", approver=a) for a in
@@ -758,7 +906,7 @@ def main():
         if not (a.batch and a.log and a.config):
             die(a.mode + " needs --batch, --log and --config.")
         doc, raw = load(a.batch)
-        ent = entries_of(opt(a.log))
+        ent = entries_of(load(a.log, once)[0])
         cfg = opt(a.config)
         out = calls(doc, raw, ent, cfg, datetime.now(timezone.utc)) if a.mode == "calls" else record(doc, raw, ent, cfg, now)   # calls: never --now
     else:

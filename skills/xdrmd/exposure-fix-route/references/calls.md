@@ -25,7 +25,10 @@ Send the bodies exactly as they are. Add no link, button or mention.
 `{"entries": [...]}`. The agent appends; the script only reads.
 
 - Approval: `{"type": "approval", "batch_id": "<batch_id in the file>", "batch_sha256": "<sha256 of the file bytes>", "approver": "<name>", "time": "<ISO 8601 UTC>"}`. Compute the sha256 of the file as saved, for example with `sha256sum batch.json`.
+- A "no", or a yes that is taken back: `{"type": "denial", "batch_id": "<batch_id in the file>", "batch_sha256": "<sha256 of the file bytes>", "denied_by": "<name>", "time": "<ISO 8601 UTC>"}`. Append it at once. It stops everything not sent yet from that batch, also if a yes comes before or after it.
 - Each call: `{"type": "action", "ok": true, "action_id": "<action_id>", "api": "<api from the batch>", "time": "<ISO 8601 UTC>", "approver": "<name>", "result": {"jira_key": "<key>"}}`. A failed call gets `"ok": false` and the error code.
+
+An approval and a denial hold exactly these keys, each as text. Never add a key such as `decision` or `note`. `calls` stops on an approval or a denial with an unknown or missing key, on any entry that is not one of these three kinds, and on a key written twice. It does not check the other keys of a call entry, so log each call as shown: a call without `"ok": true` or its `action_id` and `api` counts as not made and is printed again. Copy the `batch_id` and the hash exactly: a denial that names another batch and is not older than this one also stops it. A batch built again after a "no" needs its own yes, with the hash of the new file.
 
 ## 4. Re-check reads (step 6, read)
 
