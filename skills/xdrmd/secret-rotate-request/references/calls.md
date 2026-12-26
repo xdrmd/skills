@@ -4,7 +4,7 @@ Read this file at steps 4, 5 and 7. Make only the calls that `rotate_plan.py cal
 
 ## Jira Cloud REST v3 (writes, after approval)
 
-- Duplicate check first: `POST /rest/api/3/search/jql` with `{"jql": "labels = \"<dedupe label>\"", "maxResults": 1, "fields": ["key"]}`. If it finds an issue, use its key and do not create another. The older `/rest/api/3/search` is being retired; verify in your tenant that `/search/jql` answers.
+- Duplicate check first: `POST /rest/api/3/search/jql` with `{"jql": "labels = \"<dedupe label>\"", "maxResults": 1, "fields": ["key"]}`. If it finds an issue, use its key and do not create another. Atlassian removed the older `/rest/api/3/search` from Jira Cloud, so use only `/search/jql`. Checked Dec 25, 2026: https://confluence.atlassian.com/jirakb/run-jql-search-query-using-jira-cloud-rest-api-1289424308.html.
 - Create: `POST /rest/api/3/issue` with the body from the batch, as written. The description is in Atlassian Document Format. `duedate` must be on the create screen of the project; if Jira rejects it, remove only that field, create the issue, and say so in the report.
 - Comment (re-check): `POST /rest/api/3/issue/{issueKey}/comment` with `{"body": <ADF from the batch>}`.
 - Access: OAuth 2.0 scopes `read:jira-work` and `write:jira-work`, or an API token of a service user that can create issues only in the owner projects. The skill never transitions, closes or deletes an issue.

@@ -4,7 +4,7 @@ Read this at steps 2, 4, 6 and 7. Tokens come from the agent's configured connec
 
 ## 1. Open issues from earlier runs (step 2, read, save as `jira-existing.json`)
 
-`POST https://{your-site}.atlassian.net/rest/api/3/search/jql` with `{"jql": "labels = xdrmd-exposure-fix AND statusCategory != Done", "fields": ["labels"], "maxResults": 100}`. Follow `nextPageToken` and join the `issues` lists. Scope `read:jira-work`. Verify in your tenant: Atlassian replaced the older `/rest/api/3/search` with this endpoint. Each issue carries one label `xdrmd-efr-<item_id>` per fix, so a fix already open is never filed twice.
+`POST https://{your-site}.atlassian.net/rest/api/3/search/jql` with `{"jql": "labels = xdrmd-exposure-fix AND statusCategory != Done", "fields": ["labels"], "maxResults": 100}`. Follow `nextPageToken` and join the `issues` lists. Scope `read:jira-work`. Atlassian removed the older `/rest/api/3/search` from Jira Cloud, so use only this endpoint. Checked Dec 25, 2026: https://confluence.atlassian.com/jirakb/run-jql-search-query-using-jira-cloud-rest-api-1289424308.html. Each issue carries one label `xdrmd-efr-<item_id>` per fix, so a fix already open is never filed twice.
 
 ## 2. The calls a batch holds (steps 4 and 7, write, only after approval)
 

@@ -10,7 +10,7 @@ Read this in step 3 if a rank looks wrong, or before you change the SLA.
 |---|---|
 | CVE is in the KEV feed, or Spotlight flags it as KEV | Yes |
 | Not KEV, ExPRT rating CRITICAL | Yes, always P3 |
-| Anything else | No. Leave it to the normal patch cycle |
+| Anything else, also a finding with no ExPRT rating | No. Leave it to the normal patch cycle. `summary.left_out` counts these findings, their CVEs and hosts, and how many have no rating |
 
 ## Tier
 

@@ -6,7 +6,7 @@ description: |
 tools: [aws-security-hub, cisa-kev]
 mode: read-only
 tested: vendor-docs
-version: 0.1.0
+version: 0.1.1
 pack: vulnerability-exposure
 program: vulnerability-exposure
 gist: Ranks your active AWS Security Hub findings by known exploitation and internet exposure, so the cloud fixes that matter come first.
@@ -93,5 +93,5 @@ Attacker text seen
 | System | Permission or scope (exact name) | Read or write | Step | Checked |
 |---|---|---|---|---|
 | AWS Security Hub CSPM | `securityhub:GetFindings`, through the managed policy `AWSSecurityHubReadOnlyAccess` | Read | 2 | vendor docs, Dec 2026 (filters and fields) |
-| AWS Resource Groups Tagging API | `tag:GetResources` | Read | 3 | verify in your tenant |
+| AWS Resource Groups Tagging API | `tag:GetResources`, added to the read role | Read | 3 | vendor docs, Dec 21, 2026 (`AWSSecurityHubReadOnlyAccess` does not include it) |
 | CISA KEV feed | public JSON download, no credential | Read (inbound) | 4 | the same feed that spotlight-kev-prioritize reads |

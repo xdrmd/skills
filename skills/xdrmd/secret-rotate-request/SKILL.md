@@ -6,7 +6,7 @@ description: |
 tools: [slack, jira, aws-iam, github]
 mode: takes-action
 tested: vendor-docs
-version: 0.1.4
+version: 0.1.5
 pack: leaked-secret-revoke
 program: leaked-secret-revoke
 gist: Each owner gets one clear rotation plan, and only AWS or GitHub can say the old secret is dead.
@@ -104,7 +104,7 @@ Re-check 2027-01-10:
 
 | System | Permission or scope (exact name) | Read or write | Step | Checked |
 |---|---|---|---|---|
-| Jira Cloud | `read:jira-work` (`POST /rest/api/3/search/jql`, duplicate check) | Read | 4 | vendor docs, Dec 2026 (endpoint path: verify in your tenant) |
+| Jira Cloud | `read:jira-work` (`POST /rest/api/3/search/jql`, duplicate check) | Read | 4 | vendor docs, Dec 25, 2026 (endpoint path) |
 | Jira Cloud | `write:jira-work` (`POST /rest/api/3/issue`, `POST /rest/api/3/issue/{key}/comment`) | Write | 4, 7 | vendor docs, Dec 2026 |
 | Slack | `users:read`, `users:read.email` (`users.lookupByEmail`) | Read | 4 | vendor docs, Dec 2026 |
 | Slack | `im:write` (`conversations.open`), `chat:write` (`chat.postMessage`) | Write | 4 | vendor docs, Dec 2026 |

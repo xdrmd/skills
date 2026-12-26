@@ -6,7 +6,7 @@ description: |
 tools: [entra-id]
 mode: read-only
 tested: vendor-docs
-version: 0.1.1
+version: 0.1.2
 pack: least-privilege-access
 program: least-privilege-access
 gist: "Finds the app and AI agent identities in Entra ID that nobody watches: no owner, secrets that never expire, admin rights nobody uses."
