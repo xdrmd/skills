@@ -41,7 +41,7 @@ GET https://slack.com/api/conversations.history?channel={channel}&oldest={ts}&li
 
 ## 4. The approval line
 
-When the identity engineer on duty approves the batch, append to `action-log.json`:
+When the SOC lead on duty approves the batch, append to `action-log.json`:
 
 `{"event": "approval", "batch_sha256": "<batch_sha256>", "approver": "<their name>", "approved_at": "<now, ISO 8601 UTC>"}`
 

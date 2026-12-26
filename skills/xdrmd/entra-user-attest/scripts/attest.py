@@ -318,7 +318,7 @@ def build(triage, cfg, upn_map, lookups, now=None):
             {"method": "chat.postMessage", "args": {"channel": "<channel.id from conversations.open>", "text": text,
                                                      "unfurl_links": False, "unfurl_media": False}}]))
     out = {"schema": BATCH_SCHEMA, "source_skill": SKILL, "triage_run_id": triage.get("run_id"),
-           "generated_at": iso(now or datetime.now(timezone.utc)), "approver_role": "identity engineer on duty",
+           "generated_at": iso(now or datetime.now(timezone.utc)), "approver_role": "SOC lead on duty",
            "to_identity_lead": lead, "skipped": skipped, "unreachable": unreachable,
            "attacker_text_seen": seen, "second_factor_check": SECOND_FACTOR}
     if lookups is None:
@@ -327,7 +327,7 @@ def build(triage, cfg, upn_map, lookups, now=None):
         return out
     out.update(stage="batch", messages=messages, released_calls=[])
     out["batch_sha256"] = batch_hash(out)
-    out["status"] = ("waiting for approval. Nothing is sent until the identity engineer on duty approves "
+    out["status"] = ("waiting for approval. Nothing is sent until the SOC lead on duty approves "
                      "this batch_sha256. No answer means no change.") if messages else "nothing to send"
     return out
 
