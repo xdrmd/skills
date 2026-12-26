@@ -1,6 +1,6 @@
 ---
 name: sentinel-rule-tune-draft
-title: Draft a backtested Sentinel rule change for review
+title: Draft a GitHub pull request for a backtested Sentinel rule
 description: |
   Use this skill when a detection engineer has picked a noisy rule from sentinel-noisy-rule-report, has a change that passed sentinel-rule-backtest, and asks "open this as a pull request", "draft the tuning" or "ask the owner if this is expected". It checks that the backtest passed for exactly this query, that the repo file matches the deployed rule, that the change names its entities (no wildcard exclusions) and carries an end date. Then it shows the engineer the diff, the pull request text and the owner message, asks once, and only after that yes opens one branch, one commit and one draft pull request in the team's detections repo and asks the benign pattern's owner in Slack. It writes the owner's answer to the pull request after a second yes. It never merges, never marks the pull request ready and never changes a rule in Sentinel.
 tools: [github, slack]
@@ -15,7 +15,7 @@ before: Tuning lives in the portal or a quick edit. No reason, no end date, no r
 after: A draft pull request with the noise numbers, the backtest result, an end date and the pattern owner's answer, waiting for a person to merge.
 ---
 
-# Draft a backtested Sentinel rule change for review
+# Draft a GitHub pull request for a backtested Sentinel rule
 
 Run it on a test GitHub repo first.
 

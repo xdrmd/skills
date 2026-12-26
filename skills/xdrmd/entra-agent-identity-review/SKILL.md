@@ -1,6 +1,6 @@
 ---
 name: entra-agent-identity-review
-title: Review the app and AI agent identities in Entra ID
+title: Find Entra ID apps and AI agents with no owner
 description: |
   Use this skill when an IAM lead or identity engineer must know which app registrations, service principals and AI agent identities in Microsoft Entra ID nobody watches, for example "which of our agents have admin rights?", "find the apps with no owner", "which app secrets never expire?", before an access review, or when teams start to deploy AI agents and automations. It reads every app registration, service principal and Entra Agent ID identity, with owners, credential dates, granted permissions and last sign-in, and marks the exceptions: no owner, owners all gone, long-lived secrets, high-privilege permissions, no sign-in in 90 days. Agents come first. It writes the list for your IAM lead, who asks the owners. It changes nothing.
 tools: [entra-id]
@@ -9,13 +9,13 @@ tested: vendor-docs
 version: 0.1.2
 pack: least-privilege-access
 program: least-privilege-access
-gist: "Finds the app and AI agent identities in Entra ID that nobody watches: no owner, secrets that never expire, admin rights nobody uses."
+gist: Lists Entra ID apps and AI agents with no owner, long-lived secrets, high privilege or no sign-in in 90 days. Read-only.
 who: The IAM lead or identity engineer who owns app registrations and service principals in Microsoft Entra ID.
 before: Hundreds of app registrations, each checked by hand for owners, secrets, permissions and sign-ins across several portal blades.
 after: One read-only run and one ranked list of exceptions, agents first, with the evidence and the owner who should decide.
 ---
 
-# Review the app and AI agent identities in Entra ID
+# Find Entra ID apps and AI agents with no owner
 
 The IAM lead who learns that teams deploy AI agents and automations on app registrations that nobody reviews. A tenant often has hundreds of them. This skill finds the few that matter: power with no owner, secrets that never expire, and permissions nobody uses.
 

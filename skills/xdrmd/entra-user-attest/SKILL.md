@@ -1,6 +1,6 @@
 ---
 name: entra-user-attest
-title: Ask risky users in Slack if a sign-in was theirs
+title: "Ask risky Entra ID users in Slack: was it you?"
 description: |
   Use this skill when an identity engineer has a triage.json from entra-risky-user-triage and wants context from the users before deciding, for example "ask the travel and unknown users if it was them", "send the was-this-you check" or the Monday morning risky-user review. It builds one Slack direct message per allowed user with the sign-in time, city and app, waits for the identity engineer on duty to approve the whole batch, then reads the answers and checks each "yes" against the triage facts. Users in the likely-token-theft or likely-credential-use buckets, directory role holders, and users that triage sends to revoke get no message: they go to the identity lead. It writes a hand-off for the identity lead. A "yes" never closes a case.
 tools: [entra-id, slack]
@@ -9,13 +9,13 @@ tested: vendor-docs
 version: 0.1.2
 pack: entra-risky-user-response
 program: identity-threat-response
-gist: Asks each risky user in Slack whether a sign-in was theirs, after one approval, and never asks the users an attacker may be watching.
+gist: Suspicious sign-in in Entra ID? After you approve, your AI agent asks each allowed user in Slack. Likely attacks go to your identity lead.
 who: The identity engineer or SOC lead who works the Entra ID risky users each morning, with Slack.
 before: The engineer writes to each user by hand, tracks answers in a notebook, and can warn an attacker by asking a token-theft victim.
 after: One batch to approve, one Slack question per allowed user, and every answer checked against the sign-in facts. A yes never closes a case.
 ---
 
-# Ask risky users in Slack if a sign-in was theirs
+# Ask risky Entra ID users in Slack: was it you?
 
 Run it in a test Slack workspace first.
 

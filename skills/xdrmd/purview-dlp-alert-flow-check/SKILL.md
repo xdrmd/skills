@@ -1,6 +1,6 @@
 ---
 name: purview-dlp-alert-flow-check
-title: Check that Microsoft Purview DLP alerts reach the Defender XDR queue
+title: Check if Purview DLP alerts go missing before Defender XDR
 description: |
   Use this skill when a data security lead asks "do our DLP alerts actually reach the queue?", "why are there so few DLP alerts?" or "did DLP go quiet?", before the first run of purview-dlp-triage, or once a week. It reads 30 days of Microsoft Purview DLP alerts through the Microsoft Graph security alerts API, 7 days of DLP rule matches from the Office 365 Management Activity API, and 30 days of DLP behaviors in Microsoft Defender XDR advanced hunting (BehaviorInfo), and compares them day by day. It says whether alerts flow, how many DLP signals became behaviors in place of alerts, and where signals stop. Every source it cannot read is unknown, never zero. It writes flow-check.json with counts only. It changes nothing.
 tools: [purview-dlp, defender-xdr]
@@ -9,13 +9,13 @@ tested: vendor-docs
 version: 0.1.0
 pack: dlp-alert-response
 program: data-security-insider-risk
-gist: Shows whether your DLP alerts reach the alert queue, and how many DLP signals stop before it, from 30 days of your own data.
+gist: Purview DLP alerts not showing in Defender XDR? Compares 7 days of rule matches with 30 days of alerts, and shows where signals stop. Read-only.
 who: The DLP lead or data security engineer who owns Microsoft Purview DLP and the alert queue in Microsoft Defender XDR.
 before: Rule matches, behaviors and alerts sit in three places. A quiet DLP queue looks like good news, and signals that never became alerts stay unseen.
 after: "One read-only run and one table: rule matches, behaviors and alerts side by side per day, with the step where signals stop and what to check there."
 ---
 
-# Check that Microsoft Purview DLP alerts reach the Defender XDR queue
+# Check if Purview DLP alerts go missing before Defender XDR
 
 For the DLP lead who sees a calm DLP queue and is not sure it is calm. Microsoft documents a built-in alert tuning rule in Defender XDR, in effect since early October 2026, that sets DLP signals as behaviors in place of alerts (verify in your tenant). Per Microsoft's doc, behaviors do not reach the incident or alert queue. A rule may also match all week and create no alert, or alerts may stop on the day someone changed a policy. This skill reads three places, compares them, and gives one line: "In the last 30 days, N DLP signals were kept as behaviors, which per Microsoft's doc do not reach the alert queue (verify in your tenant)." It takes 10 to 20 minutes, most of it the feed download (estimate).
 

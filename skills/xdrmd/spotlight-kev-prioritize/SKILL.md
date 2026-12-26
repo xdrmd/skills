@@ -1,6 +1,6 @@
 ---
 name: spotlight-kev-prioritize
-title: Rank open Spotlight findings by known exploitation
+title: Rank CrowdStrike Spotlight findings by known exploitation
 description: |
   Use this skill when a vulnerability management lead asks "which of our open CVEs are actually exploited?", "what do we patch first this week?" or "are we exposed to the new KEV entries?", when CISA adds entries to the Known Exploited Vulnerabilities catalog, or on a weekly patch-planning schedule. It reads open CrowdStrike Falcon Spotlight findings, joins them with the public CISA KEV feed (inbound, read-only), and ranks each CVE on each host into P1, P2 or P3 by known exploitation, ransomware use, internet exposure, asset criticality and age. Spotlight sees only hosts that run the Falcon sensor, so the summary also lists the new KEV entries it cannot check (network devices, vendor appliances, mobile, ICS/OT, hosted SaaS). It produces a ranked queue file (exposure-queue.json) and a short summary. It changes nothing.
 tools: [spotlight, cisa-kev]
@@ -8,9 +8,10 @@ mode: read-only
 tested: vendor-docs
 version: 0.3.0
 pack: spotlight-exposure-fix
+gist: In CrowdStrike Spotlight, open CVEs that CISA lists as exploited (KEV) rank P1 or P2, each with a fix-by date.
 ---
 
-# Rank open Spotlight findings by known exploitation
+# Rank CrowdStrike Spotlight findings by known exploitation
 
 For the vulnerability management lead on Monday morning, or on the day CISA adds KEV entries. It turns thousands of open findings into a short ranked list of exploited CVEs on your hosts, with a fix-by date and CISA's due date for each. It also lists the new KEV entries it could not check, and counts the open findings it left out of the queue.
 

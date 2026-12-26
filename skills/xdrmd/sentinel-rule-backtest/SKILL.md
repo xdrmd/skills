@@ -1,6 +1,6 @@
 ---
 name: sentinel-rule-backtest
-title: Test a Sentinel rule change before anyone merges it
+title: Backtest a Microsoft Sentinel rule change before you merge it
 description: |
   Use this skill when a detection engineer has a proposed change to a Microsoft Sentinel scheduled analytics rule and asks "what would this change remove?", "does it still catch the real incidents?" or "can we merge this tuning?", for example after sentinel-noisy-rule-report or before sentinel-rule-tune-draft opens a pull request. It runs the current and the changed KQL over up to 90 days, compares hits per day, and replays every incident closed as a true positive for that rule against the changed query. One missed true positive is a fail, and a rule with no true positives in the window is inconclusive, never a pass. It writes a pass, fail or inconclusive result file that sentinel-rule-tune-draft requires, and a short report. It changes nothing in the workspace.
 tools: [sentinel]
@@ -9,13 +9,13 @@ tested: vendor-docs
 version: 0.1.2
 pack: detection-tuning
 program: detection-tuning
-gist: Proof that a rule change cuts the noise and still catches every real incident from the last 90 days.
+gist: Runs the current and the changed KQL on up to 90 days of your data, and replays the true positives from that window. Read-only.
 who: The detection engineer with a tuning change and a reviewer who asks "what does this break?"
 before: Tuning goes in on a hunch. Nobody checks the true positives, so a tuned rule can go quiet on a real attack.
 after: Hits per day before and after, and a pass or fail for each past true-positive incident, before the pull request opens.
 ---
 
-# Test a Sentinel rule change before anyone merges it
+# Backtest a Microsoft Sentinel rule change before you merge it
 
 For the detection engineer with a change to a noisy rule. The change must cut noise and must not miss a real incident. This skill is the check: it compares the two queries over your own data and replays every past true positive.
 
