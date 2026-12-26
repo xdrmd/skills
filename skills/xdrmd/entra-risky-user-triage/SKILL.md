@@ -6,7 +6,7 @@ description: |
 tools: [entra-id, defender-xdr]
 mode: read-only
 tested: vendor-docs
-version: 0.1.2
+version: 0.1.3
 pack: entra-risky-user-response
 ---
 

@@ -28,7 +28,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 SOURCE = "sentinel-rule-tune-draft"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 MAX_TEXT = 200
 MAX_END_DAYS = 365
 EXCL_OPS = re.compile(r"(!has|!contains|!startswith|!endswith|!in~?|!=|!~|!has_any|!matches regex|not\s*\()", re.IGNORECASE)
@@ -47,9 +47,17 @@ def die(msg):
     sys.exit("tune_draft: " + msg)
 
 
-def load(path):
+def once(pairs):
+    """For the approval record and the log: a key written twice could hide a "no" behind a yes, so it stops."""
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        die("a key is written twice in one record of the approval file or the log. Nothing changes.")
+    return out
+
+
+def load(path, hook=None):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        return json.load(f, object_pairs_hook=hook)
 
 
 def text_of(path):
@@ -63,6 +71,24 @@ def ts(value):
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+YES_KEYS = {"approver", "approved_at", "batch_sha256"}
+NO_KEYS = {"denied_by", "denied_at", "batch_sha256"}
+
+
+def check_record(approval):
+    """Only a record with exactly the three keys of a yes goes on. A "no", an unknown or a missing key stops here."""
+    if not isinstance(approval, dict) or not approval:
+        die("approval.json holds no approval. Nothing changes.")
+    if "denied_by" in approval or "denied_at" in approval:
+        die("approval.json records a \"no\". Nothing more is sent from this batch. To act later, build a new batch and ask again.")
+    if set(approval) != YES_KEYS:
+        die("approval.json must hold exactly approver, approved_at and batch_sha256. Not known: " +
+            (", ".join(sorted(clean(k)[:40] for k in set(approval) - YES_KEYS)) or "none") + ". Missing: " +
+            (", ".join(sorted(YES_KEYS - set(approval))) or "none") + ". If the answer was not a clear yes, do not write a yes. Nothing changes.")
+    if not all(isinstance(v, str) for v in approval.values()):
+        die("every value in approval.json must be text. Nothing changes.")
 
 
 APPROVAL_MINUTES = 60   # our rule: the calls follow the yes at once. After an hour the facts may have moved: ask again
@@ -293,8 +319,7 @@ def draft(noise, backtest, changed, rule_text, file_path, repo, owner_email, own
 
 
 def check_approval(d, approval, cfg, now):
-    if not isinstance(approval, dict) or not str(approval.get("approver") or "").strip():
-        die("no approver in approval.json. Nothing changes.")
+    check_record(approval)
     if approval.get("batch_sha256") != d.get("batch_sha256") or bsha(d.get("batch")) != d.get("batch_sha256"):
         die("the batch changed after approval, or the hash does not match. Show it again and ask again. Nothing changes.")
     b = d["batch"]
@@ -411,6 +436,26 @@ def selftest():
         except SystemExit as e:
             return why in str(e)
         return False
+    def refused(record, why=""):
+        try:
+            calls(d, record, cfg, at)
+        except SystemExit as e:
+            return why in str(e)
+        return False
+    yes_keys = dict(ok)
+    for extra in ({"decision": "denied"}, {"approved": False}, {"approved": True}, {"note": "yes"}, {"Approver": "lead"},
+                  {"denied_by": "x"}, {"denied_at": "2026-12-23T09:01:00Z"}, {"": ""}):
+        check(refused(dict(yes_keys, **extra)), "an approval record with an unknown key means no calls: " + str(extra))
+    for k in yes_keys:
+        check(refused({a: b for a, b in yes_keys.items() if a != k}), "an approval record without " + k + " means no calls")
+        for wrong in (None, True, 1, [yes_keys[k]], {"value": yes_keys[k]}):
+            check(refused(dict(yes_keys, **{k: wrong}), "must be text"), "a value that is not text means no calls: " + k)
+    no = {"denied_by": yes_keys["approver"], "denied_at": yes_keys["approved_at"], "batch_sha256": yes_keys["batch_sha256"]}
+    check(refused(no, "records a \"no\""), "a recorded no means no calls")
+    for wrong in ([yes_keys], [yes_keys, no], [], {}, None, "yes", True):
+        check(refused(wrong), "a file that is not one record means no calls: " + str(wrong)[:30])
+    for text in ('{"a": 1, "a": 2}', '{"approver": "no", "approver": "yes"}'):
+        check(stops(lambda: json.loads(text, object_pairs_hook=once)), "a key written twice stops")
     check(held("no approvers list", c={}), "no approvers list means no calls")
     for name in ("nobody answered", "the agent"):
         check(held("not on the approvers list", approver=name), "a name not on the list means no calls")
@@ -463,7 +508,7 @@ def main():
         out = draft(load(a.noise), load(a.backtest), text_of(a.changed), text_of(a.rule_file), a.file_path, a.repo,
                     a.owner_email, a.owner_name, a.end_date, as_of)
     elif a.cmd == "calls":
-        out = calls(load(a.draft), load(a.approval), load(a.config), datetime.now(timezone.utc))
+        out = calls(load(a.draft), load(a.approval, once), load(a.config), datetime.now(timezone.utc))
     else:
         out = answer(load(a.draft), load(a.replies), a.slack_user, a.pr)
     json.dump(out, sys.stdout, indent=1, ensure_ascii=False)

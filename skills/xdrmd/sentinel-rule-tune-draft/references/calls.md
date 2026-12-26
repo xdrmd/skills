@@ -29,6 +29,15 @@ Never call the merge endpoint, the ready-for-review mutation, or a review approv
 
 `conversations.history` (`im:history`) on the DM with `oldest` = the message `ts`. Save the messages as `replies.json` (a list of `{"user", "text"}`). The script reads only messages from the owner's user ID. The PR comment is `POST /repos/{owner}/{repo}/issues/{pr_number}/comments`, made only through `calls` after a new approval.
 
+## The approval record (`approval.json`)
+
+One file for each batch, written by the agent after the answer.
+
+- A clear yes, exactly these three keys: `{"approver": "<name on the list>", "approved_at": "<now, ISO 8601 UTC>", "batch_sha256": "<batch_sha256>"}`.
+- A "no", or a yes that is taken back, exactly these three keys, in place of any earlier yes: `{"denied_by": "<name>", "denied_at": "<now, ISO 8601 UTC>", "batch_sha256": "<batch_sha256>"}`.
+
+The script stops on a "no", and on any record with a key that is unknown, missing or written twice. Never add a key such as `decision` or `note`. After a "no", never write a yes for the same batch: build a new one and ask again.
+
 ## Config (`tune-config.json`, in your own repo)
 
 ```json
