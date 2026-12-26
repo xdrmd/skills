@@ -1,6 +1,6 @@
 ---
 name: github-secret-alert-triage
-title: Sort leaked secrets by which still work
+title: Sort secrets leaked in GitHub by GitHub's validity check
 description: |
   Use this skill when an AppSec or security engineer asks "which of our leaked secrets still work?", "where do we start with the secret scanning backlog?" or "is this leaked key live and public?", when a new GitHub secret scanning alert fires, or on a weekly backlog review. It reads open GitHub secret scanning alerts for an org with the secret value hidden, their locations, the commit author and CODEOWNERS, and sorts each alert into five buckets: active and public, active and private, push protection bypassed, validity unknown, inactive. It writes out/github-secret-alert-triage-YYYY-MM-DD.json, the hand-off for aws-key-blast-radius and secret-rotate-request, and a short summary. It never reads, prints or tests a secret value. It changes nothing.
 tools: [github]
@@ -15,7 +15,7 @@ before: A flat list of alerts. Live and dead secrets look the same, so the team 
 after: Five buckets, live and public on top, each alert with its location, commit author and code owner.
 ---
 
-# Sort leaked secrets by which still work
+# Sort secrets leaked in GitHub by GitHub's validity check
 
 For the AppSec engineer with 300 open secret scanning alerts across the org. Most are dead test keys. A few still work, and some of those sit in a public repo. This skill finds those few first and says where each one is and who owns the code.
 

@@ -1,6 +1,6 @@
 ---
 name: xpanse-new-service-review
-title: Xpanse new service review
+title: Review new internet-facing services in Cortex Xpanse
 description: |
   Use this skill when a security engineer asks "what is new on our internet edge", "review new Xpanse services", "what went public this week" or "which exposures are still open", or on a weekly schedule after the Cortex Xpanse scan. It reads the external services that Cortex Xpanse first saw since a given day, drops the ones on the team's expected list, and sorts the rest into risky (remote admin, databases, file shares, dev tools, non-production hosts, login pages, weak TLS) and unknown, with the reason for each call. It also rechecks services the pack filed before and lists the ones still active. It writes exposure-review.json for the exposure-fix-route skill. It changes nothing.
 tools: [cortex-xpanse]
@@ -8,9 +8,10 @@ mode: read-only
 tested: vendor-docs
 version: 0.1.4
 pack: new-exposure-owner-check
+gist: Checks new services in Cortex Xpanse. Anything not on your expected list is marked risky or unknown, with a reason.
 ---
 
-# Xpanse new service review
+# Review new internet-facing services in Cortex Xpanse
 
 The security engineer on Monday morning, with 14 new internet-facing services since last week and no time to open each one in the console. The skill gives a short list: what is risky, what nobody expected, and why.
 

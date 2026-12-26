@@ -1,6 +1,6 @@
 ---
 name: exposure-fix-route
-title: Route exposure fixes to owners in Jira, re-check them, reopen what is still open
+title: Send exposure fixes to owners in Jira and recheck them
 description: |
   Use this skill when a vulnerability management lead has this week's ranked exposures from spotlight-kev-prioritize, xpanse-new-service-review or aws-securityhub-exposure-rank and needs owners, due dates and proof that fixes are real, for example "send the fixes to the owners", "file this week's patch tickets", "which closed tickets are not really fixed?", or on a weekly schedule after the rank skills. It maps each fix to an owner team from your owner map (never a guess), drafts one Jira issue and one Slack or Teams channel post per team, and waits for the VM lead to approve the whole batch. On later runs it re-reads each source and reopens a Done issue whose finding is still open, or comments "verified fixed". It never closes an issue and never changes a host or a cloud resource.
 tools: [jira, slack, teams, spotlight, xpanse, aws-security-hub]
@@ -15,7 +15,7 @@ before: Fixes go out in a spreadsheet or one ticket per finding, owners close ti
 after: One approved batch, one issue per owner team with due dates, and a weekly re-check that only the scanner can pass. Unowned fixes come back to the lead, never to a guess.
 ---
 
-# Route exposure fixes to owners in Jira, re-check them, reopen what is still open
+# Send exposure fixes to owners in Jira and recheck them
 
 Run it on a test Jira project and a test channel first.
 

@@ -1,6 +1,6 @@
 ---
 name: sentinel-noisy-rule-report
-title: Find the Sentinel rules that cost the most
+title: Rank Microsoft Sentinel rules by false and benign closes
 description: |
   Use this skill when a detection engineer or SOC lead asks "which rules make the most noise?", "what should we tune first?" or "why is the queue so full?", on a weekly or monthly tuning review, or before a detection backlog meeting. It reads 90 days of Microsoft Sentinel incidents (latest update per incident) and the workspace's analytics rules, and ranks rules by false positive and benign positive closes and by the time their incidents stay open. Closes with no classification get their own column, and vendor-built and custom rules show apart. It writes out/sentinel-noisy-rule-report-YYYY-MM-DD.json, the hand-off for sentinel-rule-backtest and sentinel-rule-tune-draft, and a short report. It changes nothing.
 tools: [sentinel]
@@ -9,13 +9,13 @@ tested: vendor-docs
 version: 0.1.0
 pack: detection-tuning
 program: detection-tuning
-gist: The 10 Sentinel rules that waste the most analyst time, with numbers a SOC manager accepts.
+gist: Shows why the incidents of each Microsoft Sentinel rule were closed, false positives included, and how long they stay open.
 who: The detection engineer on Monday, with a noisy queue and no time to look at every rule.
 before: Everyone knows the queue is noisy. Nobody can say which rules cost the most, so tuning waits.
 after: A ranked list of rules by false and benign closes, with time open, reasons and the true positives each rule still catches.
 ---
 
-# Find the Sentinel rules that cost the most
+# Rank Microsoft Sentinel rules by false and benign closes
 
 For the detection engineer on Monday morning. The queue is noisy and the team has time to tune two or three rules this week. This skill says which ones, with the numbers behind each pick.
 

@@ -1,6 +1,6 @@
 ---
 name: aws-key-blast-radius
-title: See what a leaked AWS key reaches and who uses it
+title: See what a leaked AWS access key can reach
 description: |
   Use this skill when a responder has a leaked AWS access key ID and asks "what can this key do?", "what breaks if we disable it?" or "is someone else using it?", for example after github-secret-alert-triage flags a live AWS key or after an AWS abuse notice. For each key ID it finds the owning account, the IAM user, the key status and last use, the policies the user holds (directly and through groups), the services used in 90 days, and the callers in CloudTrail event history, with callers first seen after the leak on top. It gives each key an urgency (high, medium, low) and writes a hand-off file for secret-rotate-request. It never uses the leaked secret and never calls an IAM write API. It changes nothing.
 tools: [aws-iam, aws-cloudtrail]
@@ -9,13 +9,13 @@ tested: vendor-docs
 version: 0.1.0
 pack: leaked-secret-revoke
 program: leaked-secret-revoke
-gist: What a leaked AWS key can reach, what uses it today, and whether someone new started using it after the leak.
+gist: Shows the policies behind a leaked AWS access key, the services it used in 90 days and who called AWS with it. Read-only.
 who: The responder with a live leaked AWS key who will not disable it blind.
 before: Disable the key and see what breaks, or wait and leave it live.
 after: One page per key with its policies, its callers and an urgency, ready for the owner's rotation plan.
 ---
 
-# See what a leaked AWS key reaches and who uses it
+# See what a leaked AWS access key can reach
 
 For the responder with a valid leaked AWS key. Disabling it at once can break a service. Leaving it live leaves the door open. This skill shows what the key can reach, which systems use it, and whether a new caller appeared after the leak, so the owner can rotate it fast and safely.
 

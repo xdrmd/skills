@@ -1,6 +1,6 @@
 ---
 name: aws-securityhub-exposure-rank
-title: Rank AWS Security Hub findings on internet-exposed resources, KEV first
+title: Rank AWS Security Hub findings by exposure and known exploitation
 description: |
   Use this skill when a cloud security engineer has hundreds of active AWS Security Hub CSPM findings and needs the few on resources reachable from the internet, for example "which cloud findings do we fix first?", "are any KEV CVEs on public instances?", "what is exposed in AWS this week?", on a weekly schedule, or when CISA adds KEV entries. It reads active critical and high findings (ASFF GetFindings), joins them with the public CISA KEV feed (inbound, read-only), finds the exposure signals (public IPs, internet-facing load balancers, failed exposure controls such as EC2.19 and S3.8), merges duplicates, and ranks each item into four buckets with a reason and the owner tag. It writes a hand-off for exposure-fix-route. It changes nothing.
 tools: [aws-security-hub, cisa-kev]
@@ -15,7 +15,7 @@ before: Hundreds of critical and high findings, sorted by severity alone, with n
 after: "One read-only run and a ranked list: KEV and exposed first, each with the reason, the exposure signal and the owner tag."
 ---
 
-# Rank AWS Security Hub findings on internet-exposed resources, KEV first
+# Rank AWS Security Hub findings by exposure and known exploitation
 
 The cloud security engineer on Monday morning, with 600 active critical and high findings across accounts. Severity alone puts a private test box next to a public web server. This skill puts the known-exploited CVEs on reachable resources first, then exploitable ones, then open doors like EC2.19, with one reason line each.
 

@@ -1,6 +1,6 @@
 ---
 name: secret-rotate-request
-title: Send each owner a rotation plan, then check the old key is dead
+title: Ask owners in Slack to rotate leaked secrets, then recheck
 description: |
   Use this skill when a security lead has live leaked secrets from github-secret-alert-triage (and, for AWS keys, aws-key-blast-radius) and asks "get the owners to rotate these", "send the rotation plans" or "is the old key dead yet?", or on the follow-up check after the due date. It builds one Slack message per owner with what each secret reaches, the callers to update, the steps and a due date, and one Jira issue per secret. It shows the whole batch to the security lead, asks once, and makes no call without that approval. On the next run it re-checks AWS IAM and GitHub's validity check and reports verified dead, still live or past due, and which alerts are ready to resolve as revoked. It never disables, rotates or deletes a key, never resolves an alert and never closes an issue.
 tools: [slack, jira, aws-iam, github]
@@ -15,7 +15,7 @@ before: A ticket that says "rotate this". The owner fears an outage, a committer
 after: One plan per owner with callers and steps, a Jira issue per secret, and a re-check that closes the loop with proof.
 ---
 
-# Send each owner a rotation plan, then check the old key is dead
+# Ask owners in Slack to rotate leaked secrets, then recheck
 
 Run it in a test Slack workspace and Jira project first.
 
