@@ -2,7 +2,7 @@
 name: entra-user-attest
 title: Ask risky users in Slack if a sign-in was theirs
 description: |
-  Use this skill when an identity engineer has a triage.json from entra-risky-user-triage and wants context from the users before deciding, for example "ask the travel and unknown users if it was them", "send the was-this-you check" or the Monday morning risky-user review. It builds one Slack direct message per allowed user with the sign-in time, city and app, waits for the identity engineer on duty to approve the whole batch, then reads the answers and checks each "yes" against the triage facts. Users in the likely-token-theft or likely-credential-use buckets, directory role holders, and users that triage sends to revoke get no message: they go to the identity lead. It writes a hand-off for entra-session-revoke. A "yes" never closes a case.
+  Use this skill when an identity engineer has a triage.json from entra-risky-user-triage and wants context from the users before deciding, for example "ask the travel and unknown users if it was them", "send the was-this-you check" or the Monday morning risky-user review. It builds one Slack direct message per allowed user with the sign-in time, city and app, waits for the identity engineer on duty to approve the whole batch, then reads the answers and checks each "yes" against the triage facts. Users in the likely-token-theft or likely-credential-use buckets, directory role holders, and users that triage sends to revoke get no message: they go to the identity lead. It writes a hand-off for the identity lead. A "yes" never closes a case.
 tools: [entra-id, slack]
 mode: takes-action
 tested: vendor-docs
@@ -24,7 +24,7 @@ The identity engineer on Monday at 09:00, with the weekend's risky users already
 ## What it does and does not do
 
 - It sends one Slack direct message per allowed user, after one approval of the whole batch. It sends nothing else.
-- It never messages a user in `likely-token-theft` or `likely-credential-use`, a user with a directory role, or a user that triage sends to `entra-session-revoke`. The attacker may read the user's chat. These users go straight to the identity lead.
+- It never messages a user in `likely-token-theft` or `likely-credential-use`, a user with a directory role, or a user that triage sends to the identity lead. The attacker may read the user's chat. These users go straight to the identity lead.
 - It never dismisses or confirms risk in Entra, never closes a case, never sends a link, and never asks for a code or a password.
 - A "yes" is context for the analyst. It never clears the case. v1 has no second-factor check, and the output says so.
 - Teams 1:1 messages are out of v1. A Teams app needs a bot that your team registers and installs. Use Slack, or ask users by another channel.
@@ -82,8 +82,8 @@ Users in triage: 25   (attest run 2026-12-21, approved by the identity engineer 
   skipped                   3   deleted in Entra
 
 Answers after 4 working hours
-  no        1   user-04@example.invalid  -> entra-session-revoke
-  silent    2   user-08@example.invalid, user-11@example.invalid  -> entra-session-revoke
+  no        1   user-04@example.invalid  -> identity-lead
+  silent    2   user-08@example.invalid, user-11@example.invalid  -> identity-lead
   yes       9   7 match the sign-in city, 2 flagged:
                 user-06@example.invalid  "yes, at home"  does not name Lisbon; no compliant device
                 user-12@example.invalid  "yes"           no context: city not confirmed
