@@ -6,7 +6,7 @@ description: |
 tools: [okta]
 mode: read-only
 tested: vendor-docs
-version: 0.1.1
+version: 0.1.2
 pack: least-privilege-access
 program: least-privilege-access
 gist: Finds the Okta app access with no Okta sign-in in 90 days, and access that outlived its user, with the owner who should decide.

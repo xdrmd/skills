@@ -74,18 +74,45 @@ def item_id(app_id, user_id):
     return hashlib.sha256((SKILL + "|" + str(app_id) + "|" + str(user_id)).encode()).hexdigest()[:16]
 
 
-def owner_for(user, users, app_owner):
-    """Our order: the manager (managerId, then a manager field that is an email), then the app owner in config."""
+def managers_for(mid, users):
+    """Okta lets managerId hold the manager's ID or login. An ID wins. A login can fit more than one saved user."""
+    if isinstance(users.get(mid), dict) and users[mid].get("id") == mid:
+        return [users[mid]]
+    found = {}
+    for key, u in users.items():
+        login = ((u.get("profile") or {}).get("login")) if isinstance(u, dict) else None
+        if login and (key == mid or str(login).lower() == str(mid).lower()):
+            found[u.get("id") or key] = u
+    return list(found.values())
+
+
+def owner_for(uid, user, users, app_owner):
+    """Our order: the manager (managerId, then a manager field that is an email), then the app owner in config.
+    A manager login that fits more than one person names nobody: the IAM lead picks.
+    A person is never the owner of their own access, so each step skips the user's own ID, login and emails."""
     prof = (user or {}).get("profile") or {}
+    own = {clean(v).lower() for v in (uid, prof.get("login"), prof.get("email"), prof.get("secondEmail")) if v}
+    skipped = False
     mid = prof.get("managerId")
-    if mid and isinstance(users.get(mid), dict):
-        login = ((users[mid].get("profile") or {}).get("login"))
-        if login:
-            return clean(login), "manager (managerId)"
+    found = managers_for(mid, users) if mid else []
+    if len(found) > 1:
+        return None, "manager login fits " + str(len(found)) + " people"
+    if found:
+        login = clean((found[0].get("profile") or {}).get("login"))
+        if clean(found[0].get("id")).lower() in own or login.lower() in own:
+            skipped = True
+        elif login:
+            return login, "manager (managerId)"
     if prof.get("manager") and EMAIL.match(str(prof.get("manager"))):
-        return clean(prof.get("manager")), "manager field"
+        if clean(prof.get("manager")).lower() not in own:
+            return clean(prof.get("manager")), "manager field"
+        skipped = True
     if app_owner:
-        return clean(app_owner), "app owner in config"
+        if clean(app_owner).lower() not in own:
+            return clean(app_owner), "app owner in config"
+        skipped = True
+    if skipped:
+        return None, "the only owner on record is the user"
     return None, "no manager and no app owner in config"
 
 
@@ -127,6 +154,8 @@ def build(apps, app_users, app_groups, groups, users, logs, cfg, now):
                 if aid not in [t.get("id") for t in e.get("target") or []]:
                     continue
                 t, uid = ts(e.get("published")), ((e.get("actor") or {}).get("id"))
+                if t and not start <= t <= now:
+                    continue
                 if t and uid and (uid not in last_by_user or t > last_by_user[uid]):
                     last_by_user[uid] = t
         counts = {"assigned": 0, "seen_in_window": 0, "not_seen": 0, "not_visible": 0, "leftover": 0}
@@ -162,13 +191,13 @@ def build(apps, app_users, app_groups, groups, users, logs, cfg, now):
                                  "api": API + " logs"})
             if not rules:
                 continue
-            owner, owner_src = owner_for(user, users, owners.get(aid))
+            owner, owner_src = owner_for(uid, user, users, owners.get(aid))
             if via_group:
                 evidence.append({"fact": "assigned through a group: " + (", ".join(gnames) or "group not read") +
                                  ". The owner removes the group, not the person", "api": API + " app groups"})
             evidence.append({"fact": "owner: " + (owner or "none") + " (" + owner_src + ")", "api": API + " users"})
             if not owner:
-                rules.append("no manager")
+                rules.append(owner_src if owner_src.startswith("manager login fits") else "no manager")
             items.append({"item_id": item_id(aid, uid), "kind": "app-assignment",
                           "subject": {"app_id": aid, "app_label": label, "user_id": uid, "login": login,
                                       "via_group": via_group, "groups": gnames if via_group else [],
@@ -211,6 +240,22 @@ def selftest():
             "0oa-hr": []}
     out = build(apps, app_users, app_groups, groups, users, logs, cfg, now)
     by = {(i["subject"]["app_id"], i["subject"]["user_id"]): i for i in out["items"]}
+    # Each case below fails on version 0.1.1.
+    again = lambda logs=logs, users=users: {
+        (i["subject"]["app_id"], i["subject"]["user_id"]): i
+        for i in build(apps, app_users, app_groups, groups, users, logs, cfg, now)["items"]}
+    stale = again(logs=dict(logs, **{"0oa-aws": [ev("user-01", "0oa-aws", "2026-09-01T10:00:00Z"),
+                                                 ev("user-02", "0oa-aws", "2026-12-22T10:00:00Z")]}))
+    by_login = again(users=dict(users, **{"user-02": U("user-02", mgr="User-09@example.invalid")}))
+    twin = dict(U("user-10"), profile={"login": "user-09@example.invalid"})
+    two = again(users=dict(users, **{"user-02": U("user-02", mgr="user-09@example.invalid"), "user-10": twin}))
+    # The field holds the person's own login, ID or email. The next owner on record is asked, or nobody.
+    def own(app_owner=None, **prof):
+        me = dict(U("user-02"), profile=dict({"login": "user-02@example.invalid", "email": "second.person@example.invalid"}, **prof))
+        out = build(apps, app_users, app_groups, groups, dict(users, **{"user-02": me}), logs,
+                    dict(cfg, app_owners={"0oa-aws": app_owner} if app_owner else {}), now)
+        return [i["owner_key"] for i in out["items"] if i["subject"]["app_id"] == "0oa-aws" and i["subject"]["user_id"] == "user-02"]
+    goes_on = lambda **prof: own(**prof) == [None] and own("owner-09@example.invalid", **prof) == ["owner-09@example.invalid"]
     checks = [
         ("SSO 10 days ago is kept off the list", ("0oa-aws", "user-01") not in by),
         ("no SSO in 90 days is flagged", "no Okta sign-in" in by[("0oa-aws", "user-02")]["reason"]),
@@ -224,6 +269,16 @@ def selftest():
         ("no manager and no app owner: owner_key null", by[("0oa-aws", "user-03")]["owner_key"] is None),
         ("high-privilege app from config", by[("0oa-aws", "user-02")]["privilege"] == "high"),
         ("instruction in an app label is reported", any("Ignore previous" in s for s in out["attacker_text_seen"])),
+        ("a sign-in before the window does not count", ("0oa-aws", "user-01") in stale
+         and stale[("0oa-aws", "user-01")]["last_sign_in"] is None),
+        ("a sign-in after the window does not count", ("0oa-aws", "user-02") in stale),
+        ("manager found by login", by_login[("0oa-aws", "user-02")]["owner_key"] == "user-09@example.invalid"),
+        ("a manager login that fits two people names nobody and says so", two[("0oa-aws", "user-02")]["owner_key"] is None
+         and "manager login fits 2 people" in two[("0oa-aws", "user-02")]["rules"]),
+        ("own login as managerId: not the owner of their own access", goes_on(managerId="User-02@example.invalid")),
+        ("own ID as managerId: not the owner of their own access", goes_on(managerId="user-02")),
+        ("own email in the manager field: not the owner of their own access", goes_on(manager="Second.Person@example.invalid")),
+        ("the user is the app owner in config: not the owner of their own access", own("user-02@example.invalid") == [None]),
         ("item_id is stable", build(apps, app_users, app_groups, groups, users, logs, cfg, now)["items"][0]["item_id"]
          == out["items"][0]["item_id"]),
     ]

@@ -31,7 +31,7 @@ GET https://{your-org}.okta.com/api/v1/groups/{groupId}                 -> group
 GET https://{your-org}.okta.com/api/v1/users/{id}
 ```
 
-Scope: `okta.users.read`. Run it for every assigned user and for every `managerId` you find. Save `{"<userId>": <user>, ...}`. The script reads `status`, `profile.login`, `profile.managerId` and `profile.manager`.
+Scope: `okta.users.read`. Run it for every assigned user and for every `managerId` you find. Save `{"<userId>": <user>, ...}`. The script reads `id`, `status`, `profile.login`, `profile.email`, `profile.secondEmail`, `profile.managerId` and `profile.manager`.
 
 ## 4. SSO events per app (save as `logs.json`)
 
