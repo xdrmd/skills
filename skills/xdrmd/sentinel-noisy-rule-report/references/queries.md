@@ -4,7 +4,7 @@ Read this file at steps 2 to 4. Every call is a read. Checked against Microsoft 
 
 ## 1. Incidents, latest row per incident (step 2)
 
-`POST https://api.loganalytics.azure.com/v1/workspaces/{workspaceId}/query`, token scope `https://api.loganalytics.io/.default`, body `{"query": "<KQL below>", "timespan": "P90D"}`.
+`POST https://api.loganalytics.azure.com/v1/workspaces/{workspaceId}/query`, token scope `https://api.loganalytics.azure.com/.default`, body `{"query": "<KQL below>", "timespan": "P90D"}`.
 
 ```kql
 SecurityIncident
