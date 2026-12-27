@@ -26,6 +26,7 @@ Each skill has a page on [xdr.md](https://xdr.md) that shows what it reads, what
 | [sentinel-noisy-rule-report](skills/xdrmd/sentinel-noisy-rule-report/SKILL.md) | Microsoft Sentinel | Read-only |
 | [sentinel-rule-backtest](skills/xdrmd/sentinel-rule-backtest/SKILL.md) | Microsoft Sentinel | Read-only |
 | [sentinel-rule-tune-draft](skills/xdrmd/sentinel-rule-tune-draft/SKILL.md) | GitHub, Slack | Takes action: one draft pull request and one owner message, after approval |
+| [splunk-noisy-detection-report](skills/xdrmd/splunk-noisy-detection-report/SKILL.md) | Splunk Enterprise Security | Read-only |
 
 ## Use a skill
 
