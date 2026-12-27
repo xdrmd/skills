@@ -6,7 +6,7 @@ description: |
 tools: [spotlight, cisa-kev]
 mode: read-only
 tested: vendor-docs
-version: 0.3.0
+version: 0.3.1
 pack: spotlight-exposure-fix
 gist: In CrowdStrike Spotlight, open CVEs that CISA lists as exploited (KEV) rank P1 or P2, each with a fix-by date.
 ---
@@ -24,7 +24,7 @@ For the vulnerability management lead on Monday morning, or on the day CISA adds
 
 ## Before you run it
 
-- A Falcon API client with the scope **Vulnerabilities: Read** only. The Falcon MCP server's Spotlight module uses the same scope. The `host_info` facet carries the host fields, so the skill needs no Hosts: Read scope. Use the connector or environment the agent already has. Never ask the user to paste a client secret.
+- A Falcon API client with the scope **Vulnerabilities: Read** only. CrowdStrike also hosts an MCP server, [CrowdStrike MCP](https://github.com/CrowdStrike/crowdstrike-mcp-skills). For this skill's full pull, use the API, so that each page of results goes straight to a file. The `host_info` facet carries the host fields, so the skill needs no Hosts: Read scope. Use the connection the agent already has. If the agent is not connected yet, follow "Connect your agent to CrowdStrike" on [this skill's page](https://xdr.md/skills/spotlight-kev-prioritize#connect). Never ask the user to paste a client secret.
 - Read access to the public CISA KEV JSON feed. This is an inbound download. Nothing goes to CISA. Use only the two first-party sources pinned in [references/queries.md](references/queries.md). Use no other host or mirror.
 - A working folder for this run. Save each file there with the name given in the steps.
 - Optional: your SLA in days for P1, P2 and P3. The default is 7, 14 and 30. CISA's due date shows beside it as a separate date. It does not change your SLA.

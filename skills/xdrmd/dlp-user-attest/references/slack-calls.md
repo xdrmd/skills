@@ -55,3 +55,38 @@ Your own question is in both answers. An answer without it, an error, an empty b
 ```
 
 `replies_tested` is true only after a test message from the app was answered in Slack and that answer was read. `approvers` is the list of people who may approve, kept by the data security lead. Each entry is one person with their work email, their login name and every other address they use, so that a person named in an alert cannot approve under another address. The script stops when the list is missing, when an entry has no email or login name, or when two entries share an address.
+
+## 8. What HR or legal agrees to (before the first batch)
+
+Show them both messages. The parts in `<...>` change with each alert.
+
+To the person:
+
+```
+Automated message from <sender name>. Our data loss prevention system flagged <n> items from your account:
+• <date>: <sensitive type> (<count> items) to <destination>, policy <policy name>
+Was this part of your work? Reply here with one line that starts with "reason:", for example "reason: monthly payroll file for our processor".
+If you did not do this, reply only "not me".
+Your one answer counts for all of these items. If they differ, tell us which is which. Your answer goes to the security analyst. It does not close anything. Do not paste any of the data here. We will never ask for a password or a code.
+Please answer within <hours> hours.
+```
+
+To the manager, after a "not me" or no answer, and only after a second yes from the analyst:
+
+```
+Automated message from <sender name>. A data loss prevention alert for someone who reports to you needs a decision:
+• <person's email>: no answer in the time asked
+The security analyst handles the alert. Please contact them; do not reply with any data here.
+```
+
+For a "not me", the line ends with "says it was not them".
+
+Tell them these five facts:
+
+1. The person's reply is saved word for word, and the analyst can post it on the alert.
+2. No answer counts as a reason to tell the manager. The message to the person does not say so.
+3. A person with an alert in `likely-exposure` gets no message. The analyst decides who talks to them.
+4. `sent.json` and the output of step 7 stay with the case. Agree how long you keep them.
+5. The messages are in English, and the script reads only the two exact forms, "reason: ..." and "not me".
+
+Ask them one question: "May we send these two messages to employees, and does anyone else have to agree first, such as a works council or the privacy lead?" Anything but a clear yes means no message goes out. If they want other words, change the text in `scripts/dlp_attest.py`, run its self-test, and show them the new text.

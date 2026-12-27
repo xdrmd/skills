@@ -26,7 +26,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 SOURCE = "dlp-user-attest"
-VERSION = "0.4.1"
+VERSION = "0.4.2"
 ASK_BUCKETS = {"needs-context"}
 NAME = re.compile(r"[A-Za-z0-9 .,_()'-]{1,80}")               # plain names only: no address, mention or markup can be written with these
 ABBREVIATION = re.compile(r"\b(?:[A-Za-z]\.){2,}(?=[\s),]|$)")    # "U.S." in a sensitive type name

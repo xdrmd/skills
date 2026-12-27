@@ -6,7 +6,7 @@ description: |
 tools: [sentinel]
 mode: read-only
 tested: vendor-docs
-version: 0.1.0
+version: 0.1.1
 pack: detection-tuning
 program: detection-tuning
 gist: Shows why the incidents of each Microsoft Sentinel rule were closed, false positives included, and how long they stay open.
@@ -21,7 +21,7 @@ For the detection engineer on Monday morning. The queue is noisy and the team ha
 
 ## Before you run it
 
-- The **Microsoft Sentinel Reader** role on the workspace. It covers both reads, the incidents and the rules. Nothing wider. Use the connector or environment the agent already has. Never ask the user to paste a secret.
+- The **Microsoft Sentinel Reader** role on the workspace. It covers both reads, the incidents and the rules. Nothing wider. Use the connection the agent already has. If the agent is not connected yet, follow "Connect your agent to Microsoft Sentinel" on [this skill's page](https://xdr.md/skills/sentinel-noisy-rule-report#connect). Never ask the user to paste a secret.
 - The workspace ID, subscription, resource group and workspace name.
 - Optional: the window in days (default 90) and the number of rules to show (default 10).
 - A work folder for this run. The final files are `out/sentinel-noisy-rule-report-<date>.json` and `.md`.
@@ -101,6 +101,6 @@ Hand-off: out/sentinel-noisy-rule-report-2026-12-21.json
 
 | System | Permission or scope (exact name) | Read or write | Step | Checked |
 |---|---|---|---|---|
-| Log Analytics workspace | Microsoft Sentinel Reader; token scope `https://api.loganalytics.io/.default` (query API) | Read | 2 | vendor docs, Dec 2026 |
+| Log Analytics workspace | Microsoft Sentinel Reader; token scope `https://api.loganalytics.azure.com/.default` (query API) | Read | 2 | vendor docs, Dec 2026 |
 | Microsoft Sentinel | Microsoft Sentinel Reader; `alertRules` list, api-version 2025-09-01 | Read | 3 | vendor docs, Dec 2026 |
 | Microsoft Graph | `SecurityIncident.Read.All` (application), fallback only | Read | 4 | vendor docs, Dec 2026 (rule key from `detectorId`: verify in your tenant) |

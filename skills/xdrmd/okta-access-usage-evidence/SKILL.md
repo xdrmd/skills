@@ -6,7 +6,7 @@ description: |
 tools: [okta]
 mode: read-only
 tested: vendor-docs
-version: 0.1.2
+version: 0.1.3
 pack: least-privilege-access
 program: least-privilege-access
 gist: Finds the Okta app access with no Okta sign-in in 90 days, and access that outlived its user, with the owner who should decide.
@@ -21,7 +21,7 @@ The IAM lead before an access review. Okta shows 4,000 assignments to rubber-sta
 
 ## Before you run it
 
-- An Okta OAuth 2.0 service app (private key JWT) with the scopes `okta.apps.read`, `okta.users.read`, `okta.groups.read` and `okta.logs.read`, and a read-only admin role. Use the agent's configured connector or environment. Never ask the user to paste an API token or a key.
+- An Okta OAuth 2.0 service app (private key JWT) with the scopes `okta.apps.read`, `okta.users.read`, `okta.groups.read` and `okta.logs.read`, and a read-only admin role. Use the connection the agent already has. If the agent is not connected yet, follow "Connect your agent to Okta" on [this skill's page](https://xdr.md/skills/okta-access-usage-evidence#connect). Never ask the user to paste an API token or a key.
 - `usage-config.json` in your own repo, outside the run folder: the window, the SSO sign-on modes, app owners and the high-privilege apps. Format in [references/queries.md](references/queries.md), section 6.
 - A run folder, for example `runs/2026-12-21-okta/`. All files below go there.
 

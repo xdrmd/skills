@@ -1,6 +1,6 @@
 # Okta reads for okta-access-usage-evidence
 
-Read this at steps 2 to 4. Every call is a read with an OAuth 2.0 service app token (private key JWT) from the agent's configured connector or environment. Never ask the user to paste an API token or a key. Save each response as JSON, unchanged.
+Read this at steps 2 to 4. Every call is a read with an OAuth 2.0 service app token (private key JWT) from the connection the agent already has. Never ask the user to paste an API token or a key. Save each response as JSON, unchanged.
 
 Paging: Okta pages with the `Link` header. Follow `rel="next"` until it is gone and join the pages into one list. Do not build the `after` cursor yourself. A failed page is saved as its error body (`{"errorCode": ...}`): the script stops on it.
 
