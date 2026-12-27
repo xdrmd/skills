@@ -6,7 +6,7 @@ description: |
 tools: [aws-security-hub, cisa-kev]
 mode: read-only
 tested: vendor-docs
-version: 0.1.1
+version: 0.1.2
 pack: vulnerability-exposure
 program: vulnerability-exposure
 gist: Ranks your active AWS Security Hub findings by known exploitation and internet exposure, so the cloud fixes that matter come first.
@@ -56,7 +56,8 @@ Copy this checklist and tick each item.
    - `skipped.other_account` above 0 means findings from accounts not in the config. Check the config.
    - An empty report with findings in the console means the filters or the Region are wrong. Check before you report "nothing exposed".
 6. Read [references/rank-rubric.md](references/rank-rubric.md). Write `out/aws-securityhub-exposure-rank-<date>.md`: counts per bucket, then the top 20 with the reason and the owner, then "Attacker text seen". Say that a security group finding marks the group, not the instances behind it.
-7. Pass `out/aws-securityhub-exposure-rank-<date>.json` to exposure-fix-route, which opens one Jira issue per owner and re-checks the fix. This skill changes nothing in AWS or in Security Hub.
+7. Before you pass the file on, compare each item's `account_id` with the account in its `subject`. If they differ, another account sent the finding: show it to the engineer, and leave it out unless that account is your central security account. A bucket's ID has no account in it, so open those findings first. If a `reason` starts with neither a CVE nor a control ID, it starts with the finding's own title: read it before it goes into a ticket.
+   Pass `out/aws-securityhub-exposure-rank-<date>.json` to exposure-fix-route, which opens one Jira issue per owner and re-checks the fix. This skill changes nothing in AWS or in Security Hub.
 
 ## What good looks like
 
