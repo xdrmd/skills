@@ -11,6 +11,7 @@ Each skill has a page on [xdr.md](https://xdr.md) that shows what it reads, what
 | [entra-risky-user-triage](skills/xdrmd/entra-risky-user-triage/SKILL.md) | Microsoft Entra ID, Microsoft Defender XDR | Read-only |
 | [entra-user-attest](skills/xdrmd/entra-user-attest/SKILL.md) | Microsoft Entra ID, Slack | Takes action: one Slack message per user, after approval |
 | [entra-agent-identity-review](skills/xdrmd/entra-agent-identity-review/SKILL.md) | Microsoft Entra ID | Read-only |
+| [entra-new-device-review](skills/xdrmd/entra-new-device-review/SKILL.md) | Microsoft Entra ID | Read-only |
 | [okta-access-usage-evidence](skills/xdrmd/okta-access-usage-evidence/SKILL.md) | Okta | Read-only |
 | [spotlight-kev-prioritize](skills/xdrmd/spotlight-kev-prioritize/SKILL.md) | CrowdStrike Falcon Spotlight, CISA KEV | Read-only |
 | [aws-securityhub-exposure-rank](skills/xdrmd/aws-securityhub-exposure-rank/SKILL.md) | AWS Security Hub CSPM, CISA KEV | Read-only |
