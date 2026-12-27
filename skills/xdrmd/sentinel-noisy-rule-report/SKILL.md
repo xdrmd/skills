@@ -6,7 +6,7 @@ description: |
 tools: [sentinel]
 mode: read-only
 tested: vendor-docs
-version: 0.1.1
+version: 0.1.2
 pack: detection-tuning
 program: detection-tuning
 gist: Shows why the incidents of each Microsoft Sentinel rule were closed, false positives included, and how long they stay open.
@@ -65,7 +65,7 @@ Copy this checklist and tick each item.
 
 **Judgement.** A rule with many true positives and many benign closes needs a narrow change, not a cut. Show its true positives beside its noise. A high "closed unclassified" count is a process gap (analysts close without a reason), not noise; report it apart. For a vendor-built rule, the usual fix is an exclusion or a copy of the rule, since its template updates.
 
-Script input and output: `scripts/noise_rank.py` reads the saved files and writes one JSON object with `run_id`, `generated_at`, `source_skill`, `status`, `path_used`, `window`, `summary`, `unattributed`, `items` (the hand-off: top rules with any false or benign close), `rules` (every rule, ranked) and `attacker_text_seen`. Rank score: false and benign closes times their share of closes, so a rule that is almost all noise ranks above a rule with a mixed record. It uses no network and writes no other file.
+Script input and output: `scripts/noise_rank.py` reads the saved files and writes one JSON object with `run_id`, `generated_at`, `source_skill`, `status`, `path_used`, `window`, `summary`, `unattributed`, `items` (the hand-off: top rules with any false or benign close), `rules` (every rule, ranked) and `attacker_text_seen`. Rank score: false and benign closes times their share of closes, so a rule ranks higher with more false and benign closes, and lower with more closes of any other kind. It uses no network and writes no other file.
 
 Native features first. Sentinel's SOC efficiency workbook shows incidents by classification, and Microsoft's guidance offers two fixes for false positives: an automation rule that closes matches (24 hours by default) or a change to the analytics rule. This skill adds the per-rule ranking with true positives beside noise, the unclassified column and the hand-off file for a tested change.
 

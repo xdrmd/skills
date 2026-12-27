@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rank Splunk Enterprise Security detections by false and benign closes. Version 0.1.2.
+"""Rank Splunk Enterprise Security detections by false and benign closes. Version 0.1.3.
 
   noisy_detections.py plan [--days 90] [--parts 3] [--until 2026-12-21T00:00:00Z]     print the fixed searches
   noisy_detections.py rank --plan plan.json --answers answers [--top 10]             rank from the saved answers
@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 SKILL = "splunk-noisy-detection-report"
 SCHEMA = "xdrmd." + SKILL + "/1"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 MIN_JUDGED = 3  # the same number as in sentinel-noisy-rule-report: with fewer closes, a share says little
 # The four reasons that Splunk's own SOC operations dashboard searches for, by ID.
 KINDS = {"disposition:1": "true_positive", "disposition:2": "benign", "disposition:3": "wrong_logic", "disposition:4": "wrong_data"}
@@ -605,6 +605,10 @@ def selftest():
     ok("which detections make the most noise", [r["name"] for r in out["ranked"]] == ["Access - Service Logon - Rule", "Threat - Mixed - Rule"] and out["ranked"][0]["rank"] == 1)
     ok("what to tune first", out["headline"][2].startswith("Tune first: `Access - Service Logon - Rule`. 115 of 118 closes with a standard reason were false or benign"))
     ok("which ones are closed with no reason", out["closed_with_no_reason"] == [{"name": "Audit - No Reason - Rule", "id": short_id("Audit - No Reason - Rule"), "show_id": False, "closed_none": 44, "closed": 44}])
+    ranks = [r["name"] for r in one(det("D", benign=5), det("C", tp=10, benign=30), det("B", tp=2, benign=30), det("A", tp=10, benign=40))["ranked"]]
+    ok("more false or benign closes rank higher", ranks.index("A") < ranks.index("C"))
+    ok("more true positives rank lower", ranks.index("B") < ranks.index("C"))
+    ok("many noisy closes with true positives rank above a few with none", ranks.index("C") < ranks.index("D"))
     ok("each reason has its own count", "(92 times expected activity, 20 times wrong logic, 3 times wrong data)" in out["ranked"][0]["text"])
     ok("true positives stand beside the noise", "3 findings are marked as a true positive: make any change narrow." in out["ranked"][0]["text"])
     ok("a mixed record says both", "20 of 40 closes" in out["ranked"][1]["text"] and "20 findings are marked as a true positive" in out["ranked"][1]["text"])
