@@ -10,13 +10,18 @@ Modes (the script reads JSON files given as arguments and writes JSON to stdout)
            Prints the calls the agent may make now: empty unless the log holds a valid approval of this very file
            (same batch_id and sha256). Valid: a name on the approvers list, not listed under an owner team in the
            batch, newer than the batch, 60 minutes old at most. Calls already done are left out.
+           Stops on a denial (a "no") for this batch, on a newer one that names another batch, and on a log entry it
+           cannot read.
   record   --batch batch.json --log action-log.json --config route-config.json [--now ISO]
            Prints the route state (schema xdrmd.exposure-fix-route/1): each item with its issue key, and the
-           exposure-ticket-log/1 block for xpanse-new-service-review's own recheck.
+           exposure-ticket-log/1 block for xpanse-new-service-review's own recheck. Also after a denial: it keeps
+           what was filed before it, lists under not_posted the issues whose team post did not go out, and lists under
+           alarms each call at or after the denial.
   recheck  --state FILE (repeat) --sources recheck.json --issues issues.json --config route-config.json
            [--transitions transitions.json] [--exceptions exceptions.json] [--now ISO]
            Prints a second batch: a reopen and a comment for each issue that is Done while its source still shows
            the finding open, and a "verified fixed" comment for each item the source shows fixed.
+           This batch needs its own yes. After a denial, record says which of its calls went out.
   --selftest  runs the built-in tests on invented fixtures and exits 0 only if all pass.
 
 The script never closes an issue, never changes a host or a cloud resource, and never sends anything.
@@ -46,6 +51,8 @@ HOST = re.compile(r"(\*\.)?[a-z0-9_-]{1,63}(\.[a-z0-9_-]{1,63})*\.?|[0-9a-f:.]*:
 PROJECT = re.compile(r"^[A-Z][A-Z0-9_]{1,19}$")
 CHANNEL = re.compile(r"^[CG][A-Z0-9]{6,20}$")
 ENV = re.compile(r"^[A-Z][A-Z0-9_]{2,63}$")
+ISSUE_KEY = re.compile(r"[A-Z][A-Z0-9_]{1,19}-[1-9][0-9]*")
+EXACT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?(Z|[+-]\d\d:\d\d)", re.ASCII)
 
 
 def die(msg):
@@ -70,7 +77,7 @@ def free(value, limit=MAX_TEXT):
 
 
 def is_id(*parts):
-    return all(isinstance(p, (str, int)) and not isinstance(p, bool) and str(p).strip() for p in parts)
+    return all(isinstance(p, (str, int)) and not isinstance(p, bool) and clean(p) for p in parts)
 
 
 def hosts(values):
@@ -90,6 +97,11 @@ def ts(value):
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def exact(value):
+    """A time with seconds and a zone, else None. A time with no zone can read hours too early and hide a "no"."""
+    return ts(value) if isinstance(value, str) and EXACT.fullmatch(value) else None
 
 
 def iso(dt):
@@ -280,8 +292,10 @@ def build(docs, omap, cfg, existing, now):
                 no_id.add(it["item_id"])
             if it["item_id"] in items:
                 dup.append(it)
-                notes.append(defang(name) + ": listed twice with one ID, kept once. Kept: " + items[it["item_id"]]["what"] +
-                             ". Left out: " + it["what"] + ".")
+                kept = items[it["item_id"]]
+                kept["due"] = min([d for d in (kept["due"], it["due"]) if d], default=None)
+                notes.append(defang(name) + ": listed twice with one ID, kept once. Kept: " + kept["what"] + ". Left out: " +
+                             it["what"] + ". Due " + (kept["due"] or "date not set") + ", the earlier date of the two.")
                 continue
             items[it["item_id"]] = it
     conflict = set()
@@ -370,8 +384,12 @@ ENTRY_KEYS = {"approval": {"type", "batch_id", "batch_sha256", "approver", "time
               "denial": {"type", "batch_id", "batch_sha256", "denied_by", "time"}}
 
 
+HOW_TO_FIX = " Show the entry to the VM lead and correct only its keys or its time, to what was said. Never delete an entry."
+
+
 def log_problems(entries):
-    """Say what in the log is not one of the three known entries. Such an entry can be a "no", so it releases nothing."""
+    """Say what in the log is not one of the three known entries. Such an entry can be a "no", so it releases nothing.
+    A call entry that does not say which call it was, or if it worked, stops too: printed again, it could file twice."""
     out = []
     for n, e in enumerate(entries, 1):
         kind = e.get("type") if isinstance(e, dict) else None
@@ -381,6 +399,11 @@ def log_problems(entries):
                                    or not re.fullmatch(r"[0-9a-f]{64}", e["batch_sha256"])):
             out.append("entry " + str(n) + ": " + kind + " must hold exactly " + ", ".join(sorted(ENTRY_KEYS[kind])) +
                        ", each as text")
+        elif kind != "action" and not exact(e["time"]):
+            out.append("entry " + str(n) + ": the time of the " + kind + " must hold seconds and a zone, such as 2026-12-21T09:11:00Z")
+        elif kind == "action" and not (isinstance(e.get("action_id"), str) and isinstance(e.get("api"), str) and
+                                       isinstance(e.get("ok"), bool)):
+            out.append("entry " + str(n) + ": a call must hold action_id and api as text, and ok as true or false")
     return out
 
 
@@ -391,7 +414,7 @@ def denials(doc, raw, entries):
     digest, made, own, other = hashlib.sha256(raw).hexdigest(), ts(doc.get("generated_at")), [], []
     for e in entries:
         if isinstance(e, dict) and e.get("type") == "denial":
-            newer = not made or not ts(e.get("time")) or ts(e["time"]) >= made
+            newer = not made or not exact(e.get("time")) or exact(e["time"]) >= made
             if e.get("batch_sha256") == digest or newer and e.get("batch_id") == doc.get("batch_id"):
                 own.append(e)
             elif newer:
@@ -444,7 +467,7 @@ def approval(doc, raw, entries, cfg, now=None):
 def calls(doc, raw, entries, cfg, now):
     bad = log_problems(entries)
     if bad:
-        die("the log cannot be read safely: " + "; ".join(bad[:5]) + ". It can hold a \"no\". Nothing changes.")
+        die("the log cannot be read safely: " + "; ".join(bad[:5]) + ". It can hold a \"no\". Nothing changes." + HOW_TO_FIX)
     own, other = denials(doc, raw, entries)
     if own:
         die("the log records a \"no\" for this batch. Nothing more is sent from it. To act later, build a new batch and ask again.")
@@ -473,39 +496,56 @@ def record(doc, raw, entries, cfg, now):
         die("--batch is not a batch.json from exposure-fix-route build.")
     ok, _ = approval(doc, raw, entries, cfg)
     (denied, other), alarms = denials(doc, raw, entries), ["log: " + x for x in log_problems(entries)]
-    entries = [e for e in entries if isinstance(e, dict)]
     ours = {a["action_id"] for a in doc["actions"]}
-    for e in entries:   # an issue filed before the "no" stays on record; a call after it is an alarm
-        if e.get("type") == "action" and e.get("ok") is True and e.get("action_id") in ours and any(
-                not ts(e.get("time")) or not ts(d.get("time")) or ts(e["time"]) >= ts(d["time"]) for d in denied + other):
-            alarms.append("call after a \"no\", or with no readable time to compare: " +
-                          clean(e.get("action_id"), 40) + " " + clean(e.get("api"), 60))
+    made = [e for e in entries if isinstance(e, dict) and e.get("type") == "action" and isinstance(e.get("action_id"), str)
+            and isinstance(e.get("api"), str) and e["action_id"] in ours]
+    for e in made:   # an issue filed before the "no" stays on record; a call after it is an alarm
+        worked, call = e.get("ok") is True, clean(e["action_id"], 40) + " " + clean(e["api"], 60)
+        if any(not exact(e.get("time")) or not exact(d.get("time")) or exact(e["time"]) >= exact(d["time"]) for d in denied + other):
+            alarms.append("call after a \"no\", or with no readable time to compare: " + call +
+                          ("" if worked else ". The log does not say that it worked: look if it went out"))
+        if worked and not ok:
+            alarms.append("call with no valid approval in the log: " + call)
+    made = [e for e in made if e.get("ok") is True]
     said = [{"denied_by": clean(d.get("denied_by")), "time": clean(d.get("time"), 40)} for d in denied]
     if doc.get("mode") == "recheck":   # the route state stays as it is: this only says what was sent
-        sent = {(e.get("action_id"), e.get("api")) for e in entries if e.get("type") == "action" and e.get("ok") is True
-                and isinstance(e.get("action_id"), str) and isinstance(e.get("api"), str)}
+        sent = {(e["action_id"], e["api"]) for e in made}
         both = [(a, c, (a["action_id"], c["api"]) in sent) for a in doc["actions"] for c in a["calls"]]
         return {"schema": RECHECK_LOG_SCHEMA, "run_id": doc["batch_id"], "generated_at": iso(now), "source_skill": SKILL,
                 "approved": bool(ok), "approver": clean((ok or {}).get("approver")) or None, "denied": said, "alarms": alarms,
                 "sent": [{"issue_key": a.get("issue_key"), "api": c["api"]} for a, c, was in both if was],
                 "not_sent": [{"issue_key": a.get("issue_key"), "api": c["api"]} for a, c, was in both if not was]}
-    keys = {}
-    for e in entries:
-        if e.get("type") == "action" and e.get("ok") is True and e.get("api") == "jira:POST /rest/api/3/issue":
-            keys[e.get("action_id")] = clean((e.get("result") or {}).get("jira_key"), 30)
-    items, issues = [], []
+    keys, filed_at, sent = {}, [], {(e["action_id"], e["api"]) for e in made}
+    for e in made:   # an issue that exists stays in the re-check, also when the log holds no valid approval for it
+        if e["api"] != "jira:POST /rest/api/3/issue":
+            continue
+        aid, result = e["action_id"], e.get("result")
+        key = clean(result.get("jira_key"), 40).upper() if isinstance(result, dict) else ""
+        if not ISSUE_KEY.fullmatch(key):
+            alarms.append("an issue was filed, and its log entry holds no issue key, so no re-check can find it: " + clean(aid, 40) +
+                          ". Find the issue in Jira, add its key to the entry and run record again")
+        elif keys.setdefault(aid, key) != key:
+            alarms.append("two issues were filed for one team: " + keys[aid] + " and " + key + ". Only " + keys[aid] +
+                          " is in the re-check. Close the other by hand")
+        filed_at.append(clean(e.get("time"), 40))
+    items, issues, not_posted = [], [], []
     for a in doc["actions"]:
-        key = keys.get(a["action_id"]) if ok else None
+        key = keys.get(a["action_id"])
         for li in a["items"]:
             items.append(dict(li, team=a["team"], issue_key=key, routed=bool(key)))
         xs = [li["keys"].get("service_id") for li in a["items"] if li["source"] == "xpanse"]
         if key and xs:
             issues.append({"key": key, "team": a["team"], "services": xs})
+        for c in a["calls"][1:] if key else []:
+            if (a["action_id"], c["api"]) not in sent:   # a new batch leaves this issue out, so nobody would tell the team
+                text = (c.get("args") or {}).get("text") or c["body"]["attachments"][0]["content"]["body"][0]["text"]
+                not_posted.append({"team": a["team"], "issue_key": key, "text": text.replace("{jira_key}", key)})
     return {"schema": STATE_SCHEMA, "run_id": doc["batch_id"], "generated_at": iso(now), "source_skill": SKILL,
             "approved": bool(ok), "approver": clean((ok or {}).get("approver")) or None, "items": items,
-            "denied": said, "alarms": alarms,
+            "denied": said, "alarms": alarms, "not_posted": not_posted,
             "unowned": doc.get("unowned", []),
-            "exposure_ticket_log": {"schema": "exposure-ticket-log/1", "approved_at": (ok or {}).get("time"), "issues": issues}}
+            "exposure_ticket_log": {"schema": "exposure-ticket-log/1", "approved_at": (ok or {}).get("time") or min(filed_at, default=None),
+                                    "issues": issues}}
 
 
 # ---------- re-check and close guard ----------
@@ -544,18 +584,22 @@ def source_state(item, resp):
     return "fixed", "Security Hub finding ARCHIVED or control PASSED"
 
 
+def once_each(rows):
+    return list(dict.fromkeys(r["item_id"] for r in rows))
+
+
 def recheck(states, sources, issues, transitions, exceptions, cfg, now):
     reopen_name = str(cfg.get("reopen_transition") or "Reopen").lower()
     by_issue, gaps, flagged, verified, still = {}, [], [], [], []
-    seen_ids = set()
+    seen = set()   # (fix, issue): a fix that was filed twice is checked in both issues
     for st in states:
         if not isinstance(st, dict) or st.get("schema") != STATE_SCHEMA:
             die("--state is not a route state from exposure-fix-route record.")
         for it in st["items"]:
-            if not it.get("issue_key") or it["item_id"] in seen_ids:
+            if not it.get("issue_key") or (it["item_id"], it["issue_key"]) in seen:
                 continue
-            seen_ids.add(it["item_id"])
-            it = dict(it, what=defang(it.get("what"), MAX_WHAT))
+            seen.add((it["item_id"], it["issue_key"]))
+            it = dict(it, what=defang(it.get("what"), MAX_WHAT), filed=str(st.get("generated_at")))
             state, why = source_state(it, sources.get(it["item_id"]))
             exc = (exceptions or {}).get(it["item_id"])
             if exc:
@@ -577,16 +621,26 @@ def recheck(states, sources, issues, transitions, exceptions, cfg, now):
                 verified.append(row)
             else:
                 still.append(row)
-    actions = []
+    actions, is_done = [], {}
+    for key in by_issue:
+        iss = (issues or {}).get(key)
+        for part in ("fields", "status", "statusCategory"):
+            iss = iss.get(part) if isinstance(iss, dict) and "errorMessages" not in iss else None
+        if isinstance(iss, dict) and iss.get("key"):
+            is_done[key] = iss["key"] == "done"
+
+    def held_elsewhere(r):
+        """Is this fix in another issue that is still open, or in a Done one that was filed later? One reopen is enough."""
+        return any(o["item_id"] == r["item_id"] and k != r["issue_key"] and k in is_done and
+                   (not is_done[k] or (o["filed"], k) > (r["filed"], r["issue_key"])) for k, rows in by_issue.items() for o in rows)
     for key in sorted(by_issue):
         rows = by_issue[key]
-        iss = (issues or {}).get(key)
-        if not isinstance(iss, dict) or "errorMessages" in iss:
+        if key not in is_done:
             for r in rows:
                 gaps.append(dict(r, evidence="Jira issue not read"))
             continue
-        done = ((iss.get("fields") or {}).get("status") or {}).get("statusCategory", {}).get("key") == "done"
-        opened = [r for r in rows if r["state"] == "open" and not r["exception"]]
+        done = is_done[key]
+        opened = [r for r in rows if r["state"] == "open" and not r["exception"] and not (done and held_elsewhere(r))]
         fixed = [r for r in rows if r["state"] == "fixed"]
         today = now.date().isoformat()
         calls_ = []
@@ -616,9 +670,9 @@ def recheck(states, sources, issues, transitions, exceptions, cfg, now):
     bid = "efc-" + sha("|".join(a["action_id"] for a in actions) + now.date().isoformat(), 16)
     return {"schema": BATCH_SCHEMA, "batch_id": bid, "generated_at": iso(now), "source_skill": SKILL, "mode": "recheck",
             "approver_role": "vulnerability management lead", "actions": actions,
-            "verified_fixed": [r["item_id"] for r in verified], "still_open": [r["item_id"] for r in still],
-            "no_data": [{k: v for k, v in g.items() if k != "keys"} for g in gaps], "exceptions_flagged": flagged,
-            "counts": {"checked": len(seen_ids), "fixed": len(verified), "open": len(still), "no_data": len(gaps),
+            "verified_fixed": once_each(verified), "still_open": once_each(still),
+            "no_data": [{k: v for k, v in g.items() if k != "keys"} for g in gaps], "exceptions_flagged": [f for n, f in enumerate(flagged) if f not in flagged[:n]],
+            "counts": {"checked": len({i for i, _ in seen}), "fixed": len(once_each(verified)), "open": len(once_each(still)), "no_data": len(gaps),
                        "issues_to_reopen": sum(1 for a in actions if any("transitions" in c["api"] for c in a["calls"]))}}
 
 
@@ -763,12 +817,19 @@ def selftest():
          {"entries": [appr], "decision": "denied"}, {"entries": {}}, {}, None, "yes"))),
         ("a no for this batch stops everything not sent, whatever the order or the times", all(refused(x, 'records a "no" for this batch') for x in (
          [no], [appr, no], [no, appr], [appr, first, no], [appr, no, dict(appr, time="2026-12-21T09:11:30Z")],
-         [dict(no, time="2020-01-01T00:00:00Z"), appr], [appr, dict(no, time="?")], [appr, dict(no, batch_sha256="0" * 64)],
+         [dict(no, time="2020-01-01T00:00:00Z"), appr], [appr, dict(no, batch_sha256="0" * 64)],
          [appr, dict(no, batch_id="efr-other")]))),
         ("an older no for another batch does not stop this one", calls(b, raw, [dict(
             no, batch_id="efr-other", batch_sha256="0" * 64, time="2020-01-01T00:00:00Z"), appr], cfg, at)["calls"] == c["calls"]),
         ("a newer no that names another batch stops", all(refused([appr, dict(no, batch_id="efr-other", batch_sha256="0" * 64, time=t_)],
-                                                                   "names another one") for t_ in (no["time"], b["generated_at"], "?"))),
+                                                                   "names another one") for t_ in (no["time"], b["generated_at"]))),
+        ("a yes or a no with a time that has no zone or no seconds stops, and says how to correct it", all(refused(x, "Never delete") for x in (
+            [dict(e, time=t_)] + rest for e, rest in ((no, [appr]), (appr, [])) for t_ in (
+                "?", "2026-12-21", "2026-12-21T09:11", "2026-12-21T09:11:00", "2026-12-21T09:11Z", "2026-12-21 09:11:00Z", "20261221T091100Z")))),
+        ("a yes with an offset is the same moment", all(calls(b, raw, [dict(appr, time=t_)], cfg, at)["approved"] for t_ in (
+            "2026-12-21T11:10:00+02:00", "2026-12-21T09:10:00.123456Z", "2026-12-21T04:10:00-05:00"))),
+        ("a call entry that does not say which call it was, or if it worked, stops: printed again it could file twice", all(
+            refused([appr, dict(first, **x)], "a call must hold") for x in ({"ok": "true"}, {"ok": None}, {"api": None}, {"action_id": 7}))),
     ]
     for label, text in (("a key written twice in the log stops", '{"entries": [{"type": "denial", "type": "approval"}]}'),
                         ("a second entries list stops", '{"entries": ["no"], "entries": []}')):
@@ -785,7 +846,39 @@ def selftest():
          any(i["issue_key"] == "PAY-9" for i in after["items"])),
         ("record names a log entry it cannot read", any("entry 2" in x for x in record(b, raw, [appr, "no"], cfg, now)["alarms"]) and
          not record(b, raw, [dict(appr, decision="denied")], cfg, now)["approved"]),
+        ("a no with no zone in its time still shows as a no in the record", len(record(b, raw, [appr, dict(
+            no, batch_sha256="0" * 64, time="2026-12-21T09:11:00")], cfg, now)["denied"]) == 1),
     ]
+    issue_1, post_1 = (a["api"] for a in b["actions"][0]["calls"][:2])
+    team_1, late_t = b["actions"][0]["team"], "2026-12-21T09:11:30Z"
+    posted = dict(first, api=post_1, result={})
+    has = lambda st_, key="PAY-9": [i["issue_key"] for i in st_["items"] if i["team"] == team_1] == [key] * len(b["actions"][0]["items"])
+    rec = lambda *e: record(b, raw, list(e), cfg, now)
+    no_yes = rec(first, posted)
+    checks += [
+        ("a failed call after a no is an alarm that says to look", "look if it went out" in
+         rec(appr, no, dict(posted, ok=False, time=late_t))["alarms"][-1] and rec(appr, dict(posted, ok=False), no)["alarms"] == []),
+        ("a call after a no with no readable time is an alarm", all(len(rec(appr, no, dict(first, time=t_))["alarms"]) == 1 for t_ in ("?", None, "2026-12-21T09:10:30"))),
+        ("an issue filed with no valid yes stays on record, with an alarm for each call", has(no_yes) and len(no_yes["alarms"]) == 2 and
+         all("no valid approval" in x for x in no_yes["alarms"]) and no_yes["exposure_ticket_log"]["approved_at"] == first["time"]),
+        ("an issue with no readable key is an alarm, never silent", all("no issue key" in " ".join(rec(appr, dict(first, result=x))["alarms"])
+         for x in (None, "PAY-9", {}, {"jira_key": None}, {"jira_key": "PAY"}, {"jira_key": 9}, {"key": "PAY-9"}))),
+        ("a key in small letters or with spaces is read", has(rec(appr, dict(first, result={"jira_key": " pay-9 "}), posted))),
+        ("two issues for one team is an alarm that names both", has(rec(appr, first, posted, dict(first, result={"jira_key": "PAY-10"}))) and
+         "PAY-9 and PAY-10" in rec(appr, first, posted, dict(first, result={"jira_key": "PAY-10"}))["alarms"][0]),
+        ("an issue whose post did not go out is listed with the text, a posted one is not", rec(appr, first, posted, no)["not_posted"] == [] and all(
+            [(x["team"], x["issue_key"], "PAY-9" in x["text"], "{jira_key}" in x["text"]) for x in y["not_posted"]] == [(team_1, "PAY-9", True, False)]
+            for y in (rec(appr, first, no), rec(appr, first, dict(posted, ok=False))))),
+        ("a Teams post that did not go out is listed with its text", ["WEB-3" in x["text"] and len(x["text"]) > 40 for x in rec(appr, dict(
+            first, action_id=web["action_id"], result={"jira_key": "WEB-3"}))["not_posted"]] == [True]),
+        ("an ID made only of characters that are cleaned away is no ID", one(service_id="\u200b\u2060")["actions"] == [] and
+         one(service_id="\u200b\u2060")["unowned"] != []),
+    ]
+    dated = lambda *ds: build([("s" + str(n) + ".json", dict(spot, items=[dict(spot["items"][0], fix_by=d)])) for n, d in enumerate(ds)],
+                              omap, cfg, None, now)
+    checks.append(("a double keeps the earlier due date and the note says it", all(
+        x["actions"][0]["items"][0]["due"] == "2026-12-28" and any("2026-12-28, the earlier" in n for n in x["notes"]) and "2026-12-28" in issue_text(x)
+        for x in (dated("2026-12-28", "2027-01-09"), dated("2027-01-09", "2026-12-28"), dated(None, "2026-12-28"), dated("2026-12-28", None)))))
     # A "no", then a corrected batch on the same day: the batch_id stays, and only a new yes for the new file releases it.
     for label, first_doc in (("batch", b), ("re-check batch", dict(b, mode="recheck", batch_id="efc-1", actions=[
             {"action_id": "c-1", "type": "recheck", "issue_key": "PAY-9", "teams": ["team-pay"],
@@ -857,6 +950,24 @@ def selftest():
         ("the no-data list holds no raw source values", all("keys" not in g for g in r["no_data"])),
         ("open issue with an open finding is not reopened", all("transitions" not in x["api"] for a in r["actions"]
                                                                  if a["issue_key"] == "WEB-1" for x in a["calls"])),
+    ]
+    # One fix that sits in two issues: the first run's and the one filed after a "no" and a corrected batch.
+    red = {"fields": {"status": {"statusCategory": {"key": "new"}}}}
+    st2 = dict(st, generated_at="2026-12-21T09:40:00+00:00", items=[dict(i, issue_key="PAY-2") for i in st["items"] if i["issue_key"] == "PAY-1"])
+    tr2 = dict(tr, **{"PAY-2": {"transitions": [{"id": "31", "name": "Reopen"}]}})
+    two = lambda one_, other, sts=(st, st2): recheck(list(sts), src, {"PAY-1": one_, "PAY-2": other, "WEB-1": red}, tr2, None, cfg, now)
+    reopened = lambda x: [a["issue_key"] for a in x["actions"] if any("transitions" in c_["api"] for c_ in a["calls"])]
+    checks += [
+        ("a fix in two Done issues is reopened once, in the newer one, in any order of the files", all(
+            reopened(two(done, done, o)) == ["PAY-2"] for o in ((st, st2), (st2, st)))),
+        ("a Done issue is not reopened while another issue with the fix is open", reopened(two(done, red)) == [] and reopened(two(red, done)) == []),
+        ("an unreadable second issue never hides the Done one", reopened(two(done, None)) == ["PAY-1"] and reopened(two(None, done)) == ["PAY-2"] and
+         any(g["issue_key"] == "PAY-2" and "Jira" in g["evidence"] for g in two(done, None)["no_data"])),
+        ("a fix in two issues is counted once", two(done, done)["counts"] == dict(two(done, done, (st,))["counts"], issues_to_reopen=1) and
+         len(two(done, done)["still_open"]) == len(set(two(done, done)["still_open"]))),
+        ("the same route state given twice changes nothing", two(done, red, (st, st))["actions"] == two(done, red, (st,))["actions"]),
+        ("an issue with no readable status is no-data", all(any("Jira" in g["evidence"] for g in two(x, red)["no_data"]) for x in (
+            {}, {"fields": {}}, {"fields": None}, {"fields": {"status": None}}, {"fields": {"status": {"statusCategory": {}}}}, {"errorMessages": ["x"]}))),
     ]
     aws_item = [i for i in st["items"] if i["source"] == "aws"][0]
     part = dict(aws_item, keys=dict(aws_item["keys"], finding_ids=["f-1", "f-2"]))

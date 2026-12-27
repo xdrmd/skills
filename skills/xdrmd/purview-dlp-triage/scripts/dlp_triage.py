@@ -24,7 +24,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 SOURCE = "purview-dlp-triage"
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 ROW_CAP = 100000
 JOIN_HOURS = 2           # a rule match from 2 hours before the alert's first activity to 2 hours after its last, same user and policy
 MAX_TEXT = 120

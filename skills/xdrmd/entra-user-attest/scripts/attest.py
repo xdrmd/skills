@@ -3,17 +3,22 @@
 
 Modes (all inputs are JSON files that the agent saved; paths as arguments):
   build    --triage triage.json --config attest-config.json [--upn-map upn-map.json]
-           [--lookups lookups.json]
+           [--lookups lookups.json] [--log action-log.json]
            Without --lookups: prints the emails to look up in Slack (users.lookupByEmail), and no messages.
            With --lookups: prints batch.json (every message and every call in full, the users sent to the
            identity lead, the skipped users and the unreachable users).
+           With --log: a user with a sent line for the same risk event gets no second message (already_asked).
   calls    --batch batch.json --log action-log.json --config attest-config.json
            Lists released_calls only when the log holds a valid approval of this exact batch (batch_sha256).
            Valid: a name on the approvers list, not a user in the batch, newer than the batch, 60 minutes old at most.
+           Stops on a denial (a "no") for this batch, on a newer one that names another batch, and on a log entry it
+           cannot read.
   collect  --batch batch.json --log action-log.json --replies replies.json --config attest-config.json
            [--history history.json] [--now 2026-12-21T15:00:00Z]
            Prints the hand-off JSON (schema xdrmd.entra-user-attest/1): one answer per user, the match against
-           the triage facts, the escalations, and alarms for any send that the log cannot tie to an approval.
+           the triage facts, the escalations, and alarms for any send that the log cannot tie to an approval
+           and any send at or after a denial. A send of another batch with its own approval is no alarm: it is listed
+           under sends_of_other_batches, and its answers are read with that batch file.
   --selftest  runs the test cases from the brief on invented fixtures and exits 0 only if all pass.
 
 The script reads files only. It sends nothing, opens no connection and runs nothing.
@@ -43,6 +48,7 @@ LINK = re.compile(r"https?:|://|www\.|mailto:|\b[\w-]+\.(?:[a-z]{2,24})(?:/|\b)"
 CODE = re.compile(r"\d{6,}")
 SLACK_ID = re.compile(r"^[UW][A-Z0-9]{2,20}$")
 CHANNEL_ID = re.compile(r"^D[A-Z0-9]{2,20}$")
+EXACT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,7})?(Z|[+-]\d\d:\d\d)", re.ASCII)
 EMAIL = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,}$")
 SLACK_READ_FAIL = {"missing_scope", "invalid_auth", "not_authed", "token_revoked", "token_expired",
                    "account_inactive", "ratelimited", "no_permission"}
@@ -97,6 +103,11 @@ def ts(value):
     except ValueError:
         return None
     return out if out.tzinfo else out.replace(tzinfo=timezone.utc)
+
+
+def exact(value):
+    """A time with seconds and a zone, else None. A time with no zone can read hours too early and hide a "no"."""
+    return ts(value) if isinstance(value, str) and EXACT.fullmatch(value) else None
 
 
 def iso(dt):
@@ -274,7 +285,21 @@ def log_problems(log):
                                  or not re.fullmatch(r"[0-9a-f]{64}", e["batch_sha256"])):
             out.append("entry " + str(n) + ": " + kind + " must hold exactly " + ", ".join(sorted(ENTRY_KEYS[kind])) +
                        ", each as text")
+        elif kind == "sent" and not (isinstance(e.get("item_id"), str) and e["item_id"] and isinstance(e.get("batch_sha256"), str)):
+            out.append("entry " + str(n) + ": a sent entry must hold item_id and batch_sha256 as text")
+        elif kind != "sent" and not exact(e["approved_at" if kind == "approval" else "denied_at"]):
+            out.append("entry " + str(n) + ": the time of the " + kind + " must hold seconds and a zone, such as 2026-12-21T09:11:00Z")
     return out
+
+
+HOW_TO_FIX = " Show the entry to the SOC lead and correct only its keys or its time, to what was said. Never delete an entry."
+
+
+def other_no(batch, log):
+    """A "no" that names another batch and is newer than this one: it can be a wrong copy of this hash."""
+    made = ts(batch.get("generated_at"))
+    return [e for e in log if isinstance(e, dict) and e.get("event") == "denial" and e.get("batch_sha256") != batch.get("batch_sha256")
+            and (not made or not exact(e.get("denied_at")) or exact(e["denied_at"]) >= made)]
 
 
 def denials(batch, log):
@@ -297,7 +322,11 @@ def approvals(batch, log, cfg, now=None):
     return sorted(ok, key=lambda e: ts(e["approved_at"])), sorted(set(why))
 
 
-def build(triage, cfg, upn_map, lookups, now=None):
+def build(triage, cfg, upn_map, lookups, now=None, log=None):
+    bad = log_problems(log or [])
+    if bad:
+        die("the log cannot be read safely, so a user could be asked twice: " + "; ".join(bad[:5]) + "." + HOW_TO_FIX)
+    asked_before, already = {e["item_id"]: e for e in log or [] if e["event"] == "sent" and e.get("ok") is not False}, []
     seen, lead, skipped, unreachable, messages, needed = [], [], [], [], [], []
     upn_map = {str(k).lower(): v for k, v in (upn_map or {}).items()}
     done_users = set()
@@ -331,6 +360,11 @@ def build(triage, cfg, upn_map, lookups, now=None):
         if kind == "lead":
             lead.append(dict(base, reason="; ".join(why)))
             continue
+        if base["item_id"] in asked_before:   # the same risk event, for example in the batch before a "no"
+            e = asked_before[base["item_id"]]
+            already.append(dict(base, sent_at=clean(e.get("sent_at")), sent_in_batch=clean(e["batch_sha256"]),
+                                reason="asked before for this risk event. The answer is read with the batch that sent it"))
+            continue
         facts = facts_for(u, seen)
         if not facts:
             lead.append(dict(base, reason="no sign-in time in triage to ask about"))
@@ -353,7 +387,7 @@ def build(triage, cfg, upn_map, lookups, now=None):
                                                      "unfurl_links": False, "unfurl_media": False}}]))
     out = {"schema": BATCH_SCHEMA, "source_skill": SKILL, "triage_run_id": triage.get("run_id"),
            "generated_at": iso(now or datetime.now(timezone.utc)), "approver_role": "SOC lead on duty",
-           "to_identity_lead": lead, "skipped": skipped, "unreachable": unreachable,
+           "to_identity_lead": lead, "skipped": skipped, "unreachable": unreachable, "already_asked": already,
            "attacker_text_seen": seen, "second_factor_check": SECOND_FACTOR}
     if lookups is None:
         out.update(stage="lookups-needed", lookups_needed=sorted(set(needed)), messages=[], released_calls=[],
@@ -379,10 +413,8 @@ def calls(batch, log, cfg, now):
     check_batch(batch)
     bad = log_problems(log)
     if bad:
-        die("the log cannot be read safely: " + "; ".join(bad[:5]) + ". It can hold a \"no\". Nothing is sent.")
-    made = ts(batch.get("generated_at"))
-    if any(e["event"] == "denial" and e["batch_sha256"] != batch["batch_sha256"] and
-           (not made or not ts(e["denied_at"]) or ts(e["denied_at"]) >= made) for e in log):
+        die("the log cannot be read safely: " + "; ".join(bad[:5]) + ". It can hold a \"no\". Nothing is sent." + HOW_TO_FIX)
+    if other_no(batch, log):
         die("the log records a \"no\" that is newer than this batch and names another one. It can be a wrong copy of the "
             "batch_sha256. Nothing is sent. Build a new batch and ask again.")
     if denials(batch, log):
@@ -481,7 +513,18 @@ def collect(batch, log, replies, history, cfg, now):
     unread = log_problems(log)
     log = [e for e in log if isinstance(e, dict)] if isinstance(log, list) else []
     ok, why = approvals(batch, log, cfg)
-    denied = denials(batch, log)
+    denied, stops, elsewhere = denials(batch, log), denials(batch, log) + other_no(batch, log), []
+
+    def sent_by_other(e):
+        """A send of another batch that has its own approval, at most 60 minutes before it, and no "no" before it."""
+        name, when = e.get("batch_sha256"), exact(e.get("sent_at"))
+        if not when or not isinstance(name, str) or name == bsha:
+            return False
+        own = [x for x in log if x.get("batch_sha256") == name and x.get("event") in ENTRY_KEYS and not log_problems([x])]
+        if any(x["event"] == "denial" and exact(x["denied_at"]) <= when for x in own):
+            return False
+        return any(x["event"] == "approval" and timedelta(0) <= when - exact(x["approved_at"]) <= timedelta(minutes=APPROVAL_MINUTES) and
+                   not approval_problem(x["approver"], exact(x["approved_at"]), exact(x["approved_at"]), cfg, []) for x in own)
 
     def approval_for(sent):
         """The last valid approval before this send: a new one may follow one that lapsed."""
@@ -493,8 +536,13 @@ def collect(batch, log, replies, history, cfg, now):
         if e.get("event") != "sent":
             continue
         iid = e.get("item_id")
-        if any(not ts(e.get("sent_at")) or not ts(d.get("denied_at")) or ts(e["sent_at"]) >= ts(d["denied_at"]) for d in denied):
-            alarms.append("send after a \"no\" for this batch, or with no readable time to compare: " + clean(iid))
+        if not isinstance(iid, str) or not isinstance(e.get("batch_sha256"), str):
+            continue   # the alarm "log: entry n" above names it
+        if sent_by_other(e):
+            elsewhere.append({"item_id": clean(iid), "batch_sha256": clean(e["batch_sha256"]), "sent_at": clean(e["sent_at"])})
+            continue
+        if any(not exact(e.get("sent_at")) or not exact(d.get("denied_at")) or exact(e["sent_at"]) >= exact(d["denied_at"]) for d in stops):
+            alarms.append("send after a \"no\", or with no readable time to compare: " + clean(iid))
         if iid not in by_item:
             alarms.append("send for an item that is not in the batch: " + clean(iid))
         elif e.get("batch_sha256") != bsha or not approval_for(ts(e.get("sent_at"))):
@@ -602,6 +650,11 @@ def collect(batch, log, replies, history, cfg, now):
         items.append({"item_id": u["item_id"], "kind": "user-skipped", "subject": u["upn"], "user_id": u["user_id"],
                       "owner_key": None, "bucket": u["bucket"], "answer": "skipped", "escalate": False,
                       "next": "none", "reason": u["reason"], "evidence": []})
+    for u in batch.get("already_asked", []):
+        items.append({"item_id": u["item_id"], "kind": "user-asked-before", "subject": u["upn"], "user_id": u["user_id"],
+                      "owner_key": None, "bucket": u["bucket"], "answer": "asked-in-other-batch", "escalate": False,
+                      "next": "read-other-batch", "reason": u["reason"] + ": " + u["sent_in_batch"][:12] + ", sent " + u["sent_at"],
+                      "evidence": []})
     counts = {}
     for i in items:
         counts[i["answer"]] = counts.get(i["answer"], 0) + 1
@@ -609,7 +662,7 @@ def collect(batch, log, replies, history, cfg, now):
             "source_skill": SKILL, "triage_run_id": batch.get("triage_run_id"), "batch_sha256": bsha,
             "approval": {"approver": clean(ok[0]["approver"]), "approved_at": ok[0]["approved_at"]} if ok else None,
             "denied": [{"denied_by": clean(d.get("denied_by")), "denied_at": clean(d.get("denied_at"))} for d in denied],
-            "incomplete": incomplete, "counts": counts, "alarms": alarms, "attacker_text_seen": seen,
+            "incomplete": incomplete, "counts": counts, "alarms": alarms, "sends_of_other_batches": elsewhere, "attacker_text_seen": seen,
             "second_factor_check": SECOND_FACTOR,
             "escalated_to_identity_lead": [i["subject"] for i in items if i["escalate"]], "items": items}
 
@@ -743,12 +796,18 @@ def selftest():
     # 5d. A "no" for this batch stops everything not sent yet, whatever the order or the times. An older batch's "no" does not.
     old_no = dict(no, denied_at="2020-01-01T00:00:00Z")
     sent1 = {"event": "sent", "item_id": b["messages"][0]["item_id"], "batch_sha256": b["batch_sha256"], "sent_at": "2026-12-21T09:10:30Z"}
-    for entries in ([no], [yes, no], [no, yes], [yes, sent1, no], [yes, no, dict(yes, approved_at="2026-12-21T09:11:30Z")], [old_no, yes],
-                    [yes, dict(no, denied_at="?")]):
+    for entries in ([no], [yes, no], [no, yes], [yes, sent1, no], [yes, no, dict(yes, approved_at="2026-12-21T09:11:30Z")], [old_no, yes]):
         assert refused(entries, 'records a "no"'), entries
     other = dict(no, batch_sha256="0" * 64)
     assert calls(b, [dict(other, denied_at="2026-12-21T08:59:00Z"), yes], cfg, at)["released_calls"] == b2["released_calls"]
-    assert refused([yes, other], "names another one") and refused([yes, dict(other, denied_at="?")], "names another one")
+    assert refused([yes, other], "names another one")
+    # 5f. A time with no zone or no seconds stops, and the message says how to correct it. An offset is the same moment.
+    for bad_t in ("?", "2026-12-21", "2026-12-21T09:11", "2026-12-21T09:11:00", "2026-12-21T09:11Z", "2026-12-21 09:11:00Z"):
+        assert refused([yes, dict(no, denied_at=bad_t)], "Never delete") and refused([dict(yes, approved_at=bad_t)], "Never delete"), bad_t
+    for good_t in ("2026-12-21T11:10:00+02:00", "2026-12-21T04:10:00-05:00", "2026-12-21T09:10:00.123456Z"):
+        assert calls(b, [dict(yes, approved_at=good_t)], cfg, at)["released_calls"], good_t
+    for bad_sent in ({"item_id": None}, {"item_id": 7}, {"item_id": ["x"]}, {"item_id": ""}, {"batch_sha256": None}):
+        assert refused([yes, dict(sent1, **bad_sent)], "a sent entry must hold"), bad_sent
     for text in ('{"event": "denial", "event": "approval"}', '[{"approver": "a", "approver": "b"}]'):
         try:
             json.loads(text, object_pairs_hook=once)
@@ -823,10 +882,50 @@ def selftest():
     o4 = collect(b2, log + [no], replies, None, cfg, late)
     assert len(o4["alarms"]) == len(b2["messages"]) and all('after a "no"' in x for x in o4["alarms"]), o4["alarms"]
     assert o4["counts"] == out["counts"] and out["denied"] == []
-    assert len(collect(b2, log + [dict(no, denied_at="?")], replies, None, cfg, late)["alarms"]) == len(b2["messages"])
+    assert len(collect(b2, log + [dict(no, denied_at="?")], replies, None, cfg, late)["alarms"]) == len(b2["messages"]) + 1
     assert any("log: entry" in x for x in collect(b2, log + [{"event": "denied"}], replies, None, cfg, late)["alarms"])
     o5 = collect(b2, [dict(good[0], decision="denied")] + log[1:], replies, None, cfg, late)
     assert o5["approval"] is None and any("must hold exactly" in x for x in o5["alarms"]) and set(o5["counts"]) & {"yes", "no"} == set()
+    n += 1
+    # 6d. A newer "no" that names another batch: each send at or after it is an alarm, a send before it is not.
+    far = dict(no, batch_sha256="0" * 64)
+    assert len(collect(b2, log + [far], replies, None, cfg, late)["alarms"]) == len(b2["messages"])
+    assert collect(b2, log + [dict(far, denied_at="2026-12-21T09:16:00Z")], replies, None, cfg, late)["alarms"] == []
+    assert collect(b2, log + [dict(far, denied_at="2026-12-21T08:00:00Z")], replies, None, cfg, late)["alarms"] == []
+    assert any("log: entry" in x for x in collect(b2, log + [dict(sent1, item_id=["x"])], replies, None, cfg, late)["alarms"])
+    n += 1
+    # 6e. A "no" midway and a second batch in the same log: nobody is asked twice, and each batch is read with its own file.
+    log1 = [good[0], log[1], dict(no, denied_at="2026-12-21T09:16:00Z")]
+    second = build(t, cfg, {}, lookups, ts("2026-12-21T09:20:00Z"), log1)
+    assert [u["item_id"] for u in second["already_asked"]] == [first] and first not in {m["item_id"] for m in second["messages"]}
+    assert len(second["messages"]) == len(b2["messages"]) - 1
+    yes2 = {"event": "approval", "batch_sha256": second["batch_sha256"], "approver": "engineer-01", "approved_at": "2026-12-21T09:21:00Z"}
+    sent2 = [dict(e, batch_sha256=second["batch_sha256"], sent_at="2026-12-21T09:22:00Z") for e in log[2:]]
+    assert {c["item_id"] for c in calls(second, log1 + [yes2], cfg, ts("2026-12-21T09:21:30Z"))["released_calls"]} == {m["item_id"] for m in second["messages"]}
+    one_, two_ = (collect(x, log1 + [yes2] + sent2, replies, None, cfg, late) for x in (b2, second))
+    assert one_["alarms"] == [] and [x["item_id"] for x in one_["sends_of_other_batches"]] == [e["item_id"] for e in sent2], one_["alarms"]
+    assert two_["alarms"] == [] and [x["item_id"] for x in two_["sends_of_other_batches"]] == [first], two_["alarms"]
+    assert two_["counts"]["asked-in-other-batch"] == 1 and first not in [i["item_id"] for i in two_["items"] if i["answer"] == "yes"]
+    whole_ = {i["item_id"]: i["answer"] for i in one_["items"] if i["answer"] != "not-sent"}
+    assert whole_[first] == got[b2["messages"][0]["upn"]]["answer"]
+    n += 1
+    # 6f. A send of another batch with no valid yes of its own, too late, or after its "no", is still an alarm.
+    for own in ([], [dict(yes2, approver="someone")], [dict(yes2, approved_at="2026-12-21T09:23:00Z")], [dict(yes2, approved_at="2026-12-21T08:21:59Z")],
+                [yes2, dict(far, batch_sha256=second["batch_sha256"], denied_at="2026-12-21T09:21:30Z")]):
+        x = collect(b2, log1 + own + sent2, replies, None, cfg, late)
+        assert len({a for a in x["alarms"]}) >= len(sent2) and x["sends_of_other_batches"] == [], own
+    n += 1
+    # 6g. build stops on a log it cannot read; a failed send and a new risk event are asked again.
+    try:
+        build(t, cfg, {}, lookups, made, [{"event": "sent"}])
+        raise AssertionError("an unreadable log was used")
+    except SystemExit as e:
+        assert "asked twice" in str(e)
+    assert build(t, cfg, {}, lookups, made, [dict(log[1], ok=False)])["already_asked"] == []
+    t3 = json.loads(json.dumps(t))
+    for u in t3["users"]:
+        u["risk_last_updated"] = "2026-12-21T12:00:00Z"
+    assert build(t3, cfg, {}, lookups, made, log1)["already_asked"] == []
     n += 1
     # 7. "no" escalates.
     assert got["user-05@example.invalid"]["answer"] == "no" and got["user-05@example.invalid"]["escalate"]
@@ -912,7 +1011,7 @@ def main():
         if not a.triage:
             die("build needs --triage.")
         out = build(load(a.triage), cfg, load(a.upn_map) if a.upn_map else {},
-                    load(a.lookups) if a.lookups else None)
+                    load(a.lookups) if a.lookups else None, log=load(a.log, once) if a.log else None)
     elif a.mode == "calls":
         if not (a.batch and a.log):
             die("calls needs --batch, --log and --config.")

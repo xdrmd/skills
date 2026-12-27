@@ -6,7 +6,7 @@ description: |
 tools: [slack]
 mode: takes-action
 tested: vendor-docs
-version: 0.4.0
+version: 0.4.1
 pack: dlp-alert-to-resolution
 program: dlp-alert-to-resolution
 gist: Ask each person for the reason behind their DLP alert, and keep the answer next to the facts, without letting the answer close anything.
@@ -34,7 +34,7 @@ For the DLP analyst with alerts in "needs context". Only the person knows why th
 
 ## Before you run it
 
-- The `triage.json` from `purview-dlp-triage`, from this run. The script refuses any other file.
+- The `triage.json` from `purview-dlp-triage`, from this run. The script refuses a file from another skill. It does not check the age.
 - A Slack app of your team (the security team's own app) with a bot token that has `users:read`, `users:read.email`, `im:write`, `chat:write` and `im:history`. Nothing else. Use the agent's configured Slack connector or environment. Never ask the user to paste a token.
 - `dlp-attest-config.json` in your own repo: the sender name, the answer window in hours (default 24), `replies_tested` and the approvers. Format in [references/slack-calls.md](references/slack-calls.md), section 7.
 - **People must be able to write to your app.** In the app's settings, open App Home and turn on the Messages tab, with the box that lets people send messages from it (in the app manifest: `messages_tab_enabled: true` and `messages_tab_read_only_enabled: false`). If it is off, nobody can answer and everyone looks silent. Before the first batch, have the app message the analyst, answer it, read the answer with the calls in section 4, and only then set `replies_tested: true` in the config. The script builds no batch without it.
@@ -122,7 +122,7 @@ No answer closes an alert. The analyst decides.
 - Before: the analyst writes to each person by hand and waits; the answer sits in a chat, and "it was for work" often closes the alert. Expected 5 to 10 minutes per alert to ask and track.
 - After: one approved batch and one summary, every answer saved next to the alert facts. Expected 1 to 2 minutes per alert, plus the wait.
 - Why we recommend it: evidence: practitioners ask the person who triggered an alert and escalate on "no" or silence (three security teams, program evidence, Dec 2026), and vendors keep the justification apart from the close (Purview stores the override justification; Zscaler warns its log "does not validate the reason"). Our bet: asking fast, from the team's own app, settles most "needs context" alerts in a day without giving anyone a path to close their own finding.
-- All time values: expected, not measured.
+- All time values are estimates.
 
 ## Permissions
 

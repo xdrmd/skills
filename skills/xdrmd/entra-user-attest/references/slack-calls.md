@@ -45,11 +45,11 @@ When the SOC lead on duty gives a clear yes to the batch, append to `action-log.
 
 `{"event": "approval", "batch_sha256": "<batch_sha256>", "approver": "<their name>", "approved_at": "<now, ISO 8601 UTC>"}`
 
-When the SOC lead says "no", or takes a yes back, append at once:
+When the SOC lead says "no", refuses a call at your agent's own approval prompt, or takes a yes back, append at once:
 
 `{"event": "denial", "batch_sha256": "<batch_sha256>", "denied_by": "<their name>", "denied_at": "<now, ISO 8601 UTC>"}`
 
-Write exactly these keys, each as text. Never add a key such as `decision` or `note`. The log holds only approval, denial and sent lines: the script stops on any other line, and on a key that is unknown, missing or written twice. A denial stops everything not sent yet from that batch, also if a yes comes before or after it. Copy the `batch_sha256` exactly: a denial that names another batch and is newer than this one also stops it.
+Write exactly these keys, each as text. Never add a key such as `decision` or `note`. The time holds seconds and `Z` (or an offset such as `+02:00`): with no zone, a "no" could read as older than it is. The log holds only approval, denial and sent lines: the script stops on any other line, on a key written twice, on an approval or a denial with an unknown or missing key, and on a sent line without `item_id` and `batch_sha256` as text. To correct such a line, show it to the SOC lead and change only its keys or its time, to what was said. Never delete a line. A denial stops everything not sent yet from that batch, also if a yes comes before or after it. Copy the `batch_sha256` exactly: a denial that names another batch and is newer than this one also stops it.
 
 The approval covers that exact `batch_sha256`. Any change to the batch makes a new hash and needs a new approval.
 
