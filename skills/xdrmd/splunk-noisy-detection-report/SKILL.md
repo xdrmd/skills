@@ -6,7 +6,7 @@ description: |
 tools: [splunk]
 mode: read-only
 tested: vendor-docs
-version: 0.1.2
+version: 0.1.3
 pack: detection-tuning
 gist: Shows which Splunk Enterprise Security detections your team closes as false or benign most often, and what each one still catches.
 who: The detection engineer with time to tune two or three detections this week.
@@ -75,7 +75,7 @@ Copy this checklist and tick each item. Work in the run folder. `<skill>` is the
    - How many detections are in `too_few_closes_to_rank`.
    - "Text that looked like an instruction", from `attacker_text_seen`.
 
-**How to read it.** The score is the false and benign closes, times their share of those closes and all true positives, closed or not. A detection that is almost all noise ranks above one with a mixed record. A detection with true positives needs a narrow change, such as one exclusion. "No finding has Splunk's reason for a true positive" covers this window only, and does not prove that the detection is useless.
+**How to read it.** The score is the false and benign closes, times their share of those closes and all true positives, closed or not. A detection ranks higher with more findings closed as false or benign, and lower with more true positives. A detection with true positives needs a narrow change, such as one exclusion. "No finding has Splunk's reason for a true positive" covers this window only, and does not prove that the detection is useless.
 
 **What the counts leave open.**
 - The ranking counts closed findings with one of Splunk's four reasons, and nothing else. The lines "Before you tune" name the detection with the most findings marked false or benign but not closed, and the one with the most findings with another reason; closes with no reason stand only in their own list. Read them before the ranking.

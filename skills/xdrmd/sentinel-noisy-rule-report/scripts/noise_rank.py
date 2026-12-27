@@ -35,7 +35,7 @@ import unicodedata
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-VERSION = "0.1.0"
+VERSION = "0.1.2"
 SOURCE_SKILL = "sentinel-noisy-rule-report"
 # Log Analytics query API: 500,000 records per query (Azure Monitor service limits, Dec 2026).
 # A result at the limit may be cut, so the script stops and asks for a split.
@@ -289,8 +289,8 @@ def run(incident_rows, rules, path_used, window_days, as_of, top):
             "true_positive": m["true_positive"], "undetermined": m["undetermined"],
             "closed_unclassified": m["closed_unclassified"],
             "noise_closes": noise, "noise_share": round(share, 3),
-            # Score: noise closes times noise share. Many closes rank high, but a rule with a mixed
-            # record (many true positives) ranks below a rule that is almost all noise.
+            # Score: noise closes times noise share. More false and benign closes rank a rule higher.
+            # More closes of any other kind, such as true positives, rank it lower.
             "score": round(noise * share, 2),
             "median_hours_open": round(statistics.median(m["hours"]), 1) if m["hours"] else None,
             "low_volume": m["closed"] < MIN_CLOSED,
@@ -389,6 +389,15 @@ def selftest():
     out = run(latest_per_incident(la_rows(resp(rows), "t")), rules, "securityincident", 90, as_of, 10)
     assert out["rules"][0]["rule_guid"] == g2 and out["rules"][1]["rule_guid"] == g3, out["rules"]
     assert out["rules"][0]["origin"] == "vendor-built", out["rules"][0]
+    n += 1
+    # 2b. Volume counts too: 30 benign and 10 true positives rank above 5 benign and none, and below 40 and 10.
+    def order(*records):
+        rows = [row(1000 * k + i, [g], cls="BenignPositive" if i < benign else "TruePositive")
+                for k, (g, benign, true) in enumerate(records, 1) for i in range(benign + true)]
+        out = run(latest_per_incident(la_rows(resp(rows), "t")), rules, "securityincident", 90, as_of, 10)
+        return [r["rule_guid"] for r in out["rules"]]
+    assert order((g1, 5, 0), (g2, 30, 10), (g3, 40, 10)) == [g3, g2, g1]
+    assert order((g1, 30, 10), (g2, 30, 2)) == [g2, g1]
     n += 1
     # 3. Unclassified closes and open incidents are their own columns, never noise.
     rows = [row(300, [g3], cls=""), row(301, [g3], cls=""), row(302, [g3], status="Active", cls="")]
