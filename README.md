@@ -1,6 +1,6 @@
 # xdr.md skills
 
-The open community library of agent skills for the security tools you already run. Each skill is a `SKILL.md` file, with its scripts and references, that Claude Code and other agents can read.
+The open-source library of agent skills for the security tools you already run. Each skill is a `SKILL.md` file, with its scripts and references, that Claude Code and other agents can read.
 
 Each skill has a page on [xdr.md](https://xdr.md) that shows what it reads, what it changes and how it was checked.
 
